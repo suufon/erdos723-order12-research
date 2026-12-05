@@ -206,15 +206,16 @@ if (require.main === module) {
   const [, , order, prime, deficit, ...flags] = process.argv;
   const rowDeficits = flags.find(flag => flag.startsWith('omit='))?.slice(5).split('-').map(Number);
   const nonDesargues = flags.includes('non-desargues');
+  const pencilLex = flags.includes('pencil-lex');
   const centerCase = flags.find(flag => flag.startsWith('center='))?.slice(7);
   const [solution, rowCase] = flags.filter(flag =>
-    flag !== 'non-desargues' && !flag.startsWith('omit=') && !flag.startsWith('center='));
+    !['non-desargues', 'pencil-lex'].includes(flag) && !flag.startsWith('omit=') && !flag.startsWith('center='));
   const q = Number(order);
   const p = Number(prime);
   const removed = Number(deficit);
   assert(Number.isInteger(q) && Number.isInteger(p) && Number.isInteger(removed));
   const options = {removed, rectangle: !rowDeficits, rowDeficits, bothSquares: true, exactPairs: true,
-    longestRow: Boolean(rowCase), rowCase, nonDesargues, centerCase};
+    longestRow: Boolean(rowCase), rowCase, nonDesargues, centerCase, pencilLex};
   const ids = selectMobile(q - 1, removed, options.rectangle, rowDeficits).ids;
   if (solution && solution !== '-') {
     verifyDimacsAssignment(q - 1, solution, options, chart =>

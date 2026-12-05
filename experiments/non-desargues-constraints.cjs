@@ -37,7 +37,15 @@ function centersForRows(n, completeRows) {
   return [...centers.values()];
 }
 
-function constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase}) {
+function pencilLabelGroups(n, completeRows, center) {
+  const fixedLabels = new Set([...completeRows, ...center]);
+  return {
+    fixed: range(n).filter(k => fixedLabels.has(k)),
+    movable: range(n).filter(k => !fixedLabels.has(k)),
+  };
+}
+
+function constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase, pencilLex}) {
   assert(M && n >= 7, 'non-desargues requires both squares and seven labels');
   const completeRows = range(n).filter(r => mobile.filter(([u]) => u === r).length === n);
   assert(completeRows.includes(0) && completeRows.length >= 4,
@@ -51,6 +59,12 @@ function constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, cen
       ({point, selected: variable('DP', d, point)})));
   for (const points of pointChoices) exactlyOne('desargues', points.map(p => p.selected));
 
+  const byRowInColumnZero = labels.map(r => mobile.findIndex(([u, v]) => u === r && v === 0));
+  if (pencilLex) {
+    assert(byRowInColumnZero.every(j => j >= 0) &&
+      mobile.every(([r, c]) => !c || completeRows.includes(r)),
+    'pencil-lex requires every incomplete row to retain just column zero');
+  }
   const centerChoices = [];
   const centers = centersForRows(n, completeRows).filter(type => !centerCase || type.join('') === centerCase);
   assert(centers.length, 'unknown Desargues center type');
@@ -59,6 +73,14 @@ function constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, cen
     const center = variable('DO', point, k);
     centerChoices.push(center);
     clause('desargues', [-center, L[point][k]]);
+    if (pencilLex) {
+      const {fixed, movable} = pencilLabelGroups(n, completeRows, [r, c, k]);
+      for (const [i, row] of fixed.entries()) for (let j = 1; j < movable.length; j++) {
+        // Moving images of fixed rows must use the earliest labels in first-occurrence order.
+        clause('pencilOrder', [-center, -M[byRowInColumnZero[row]][movable[j]],
+          ...fixed.slice(0, i).map(s => M[byRowInColumnZero[s]][movable[j - 1]])]);
+      }
+    }
     for (const [d, points] of pointChoices.entries()) {
       const wanted = [r, c, k][d];
       for (const {point: candidate, selected} of points) {
@@ -114,4 +136,4 @@ function constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, cen
   return centers.map(type => type.join(''));
 }
 
-module.exports = {constrainFailure, centerTypes, placeCenter, centersForRows};
+module.exports = {constrainFailure, centerTypes, placeCenter, centersForRows, pencilLabelGroups};

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {checkTriangleWitness, selectMobile} = require('./triangle-sat.cjs');
-const {centerTypes, centersForRows, placeCenter} = require('./non-desargues-constraints.cjs');
+const {centerTypes, centersForRows, placeCenter, pencilLabelGroups} = require('./non-desargues-constraints.cjs');
 
 const range = n => Array.from({length: n}, (_, i) => i);
 
@@ -116,6 +116,22 @@ function chartFromFailure(q, plane, failure, options) {
   const rest = lines[anchor].filter(p => inside(p) && !labels.includes(p));
   for (let i = 0; i < labels.length; i++) if (labels[i] === null) labels[i] = rest.shift();
   assert.equal(rest.length, 0);
+  if (options.pencilLex) {
+    const {fixed, movable} = pencilLabelGroups(n, fullRows, moved);
+    const movingImages = fixed.filter(k => k !== 0).map(k => {
+      const rowExterior = meet[join[vertices[0]][labels[k - 1]]][sides[0]];
+      const pencilLine = join[rowExterior][axisPoints[1]];
+      const symbolExterior = meet[pencilLine][sides[2]];
+      const symbolPoint = meet[join[vertices[2]][symbolExterior]][anchor];
+      const label = labels.indexOf(symbolPoint) + 1;
+      assert(label > 0, 'the pencil permutation fixes zero');
+      return label;
+    }).filter(k => movable.includes(k));
+    assert.equal(new Set(movingImages).size, movingImages.length);
+    const ordered = [...movingImages, ...movable.filter(k => !movingImages.includes(k))]
+      .map(k => labels[k - 1]);
+    movable.forEach((k, i) => { labels[k - 1] = ordered[i]; });
+  }
   const pencils = vertices.map((vertex, d) =>
     [axisPoints[d], ...labels].map(point => join[vertex][point]));
   const exterior = pencils.map((pencil, d) => pencil.map(line => meet[sides[d]][line]));
@@ -195,16 +211,18 @@ function verifyLayouts() {
 }
 
 if (require.main === module) {
-  const [, , path, order = '9', removed = '0'] = process.argv;
+  const [, , path, order = '9', removed = '0', ...flags] = process.argv;
   if (path === '--centers') {
     for (const row of verifyLayouts()) console.log(JSON.stringify(row));
   } else {
     const q = Number(order);
     const deficit = Number(removed);
+    const pencilLex = flags.includes('pencil-lex');
+    const rowDeficit = pencilLex ? q - 2 : q - 1;
     const rowDeficits = [];
-    for (let left = deficit; left > 0; left -= q - 1) rowDeficits.push(Math.min(left, q - 1));
+    for (let left = deficit; left > 0; left -= rowDeficit) rowDeficits.push(Math.min(left, rowDeficit));
     const options = {bothSquares: true, nonDesargues: true, exactPairs: true, removed: deficit,
-      rowDeficits: deficit ? rowDeficits : undefined};
+      rowDeficits: deficit ? rowDeficits : undefined, pencilLex};
     const plane = readPlane(path, q);
     const failure = findFailure(plane);
     assert(failure, 'no non-Desarguesian configuration found');

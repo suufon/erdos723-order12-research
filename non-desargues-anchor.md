@@ -50,3 +50,18 @@ node experiments/triangle-sat.cjs stats 12 - partial55 exact rectangle non-desar
 node experiments/triangle-sat.cjs stats 12 - partial66 exact rectangle non-desargues
 node experiments/triangle-sat.cjs stats 12 - partial77 exact rectangle non-desargues
 ~~~
+
+
+## 保留第二束完整线束
+
+80 线模型把末七个额外线的编号行全部删去。每个删线行若保留列 0 的一条线，则线数从 80 增至 87。所有列 0 的额外线都过 \(Q=CA\cap\ell\)。再加上 \(CA\) 以及过 \(B,Q\) 的列 0 线束直线，恰好保留过 \(Q\) 的完整 13 线束。既有的见证标号法仍适用，因为它保护的三角形对应边原先已在四个完整编号行或固定线束中。任意 12 阶射影平面都给出这个模型的解。
+
+读出列 0 的符号排列 \(f(u)=M[u,0]\)。它的零位已经固定。给定一个中心类型，固定四个完整行标及所有中心标签。剩余标签可同时在行、列和符号中置换，这保持删线形状和中心坐标，且在 \(f\) 上表现为共轭。按固定行标从小到大读取 \(f\) 的可移动像。由于这些像互不相同，可把它们依次重命名为最小的可移动标签。于是若某个固定行的像为第 \(j>1\) 个可移动标签，第 \(j-1\) 个标签必已在更早的固定行出现。只在相应中心被选中时启用这组子句。它规范化从固定标签出发的第一步，完整平面的覆盖性不变。
+
+~~~text
+node experiments/check-non-desargues.cjs ../hall9-reference.txt 9 28 pencil-lex
+node experiments/triangle-sat.cjs stats 12 - partial70 exact omit=10-10-10-10-10-10-10 non-desargues pencil-lex
+node experiments/triangle-sat.cjs dimacs 12 order12-two-pencils.cnf partial70 exact omit=10-10-10-10-10-10-10 non-desargues pencil-lex
+~~~
+
+Hall 对照重建了 63 条线，并逐条验过 122,674 个子句。12 阶带第二线束的模型有 22,507 个变量、474,330 个子句。标号规范再添 412 个子句和零个变量。CaDiCaL 1.9.5 对两个版本各用 36 万次冲突预算，均未判定。

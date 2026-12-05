@@ -101,7 +101,8 @@ function selectMobile(n, removed = 0, rectangle = false, rowDeficits) {
 
 function triangleFormula(n, emit, options) {
   const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle, rowDeficits,
-    nonDesargues, centerCase} = options;
+    nonDesargues, centerCase, pencilLex} = options;
+  assert(!pencilLex || nonDesargues, 'pencil-lex requires a Desargues-failure anchor');
   assert(!centerCase || nonDesargues, 'a center type requires non-desargues');
   assert(!nonDesargues || (!canonicalRow && !longestRow && !rowCase),
     'the Desargues-failure anchor has a separate choice of triangle and reference line');
@@ -117,6 +118,7 @@ function triangleFormula(n, emit, options) {
   let variables = 0;
   const clauses = {latin: 0, grid: 0, symbol: 0, intersection: 0, symmetry: 0};
   if (nonDesargues) clauses.desargues = 0;
+  if (pencilLex) clauses.pencilOrder = 0;
   const variable = (kind, ...coordinates) => {
     const id = ++variables;
     emit.variable?.(id, kind, coordinates);
@@ -246,7 +248,7 @@ function triangleFormula(n, emit, options) {
     clause('symmetry', [L[cell(i, i)][i]]);
   }
   const desarguesCenters = nonDesargues
-    ? constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase}) : undefined;
+    ? constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase, pencilLex}) : undefined;
   let rowCases;
   if (canonicalRow || longestRow || rowCase !== undefined) {
     const cases = selectedRowCases(n, options);
@@ -582,6 +584,7 @@ const options = {
   rectangle: optionNames.includes('rectangle'),
   rowDeficits: optionNames.find(name => name?.startsWith('omit='))?.slice(5).split('-').map(Number),
   nonDesargues: optionNames.includes('non-desargues'),
+  pencilLex: optionNames.includes('pencil-lex'),
   centerCase: optionNames.find(name => name?.startsWith('center='))?.slice(7),
 };
 if (command === 'dimacs') console.log(writeDimacs(q - 1, path, options));
