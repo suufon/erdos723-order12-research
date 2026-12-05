@@ -44,7 +44,7 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
     simp
   have hDotBasis {K : Type} [Fintype K] [DecidableEq K] (i k : K) :
       dot (basisE i) (basisE k) = if i = k then 1 else 0 := by
-    simp only [basisE, dot_basis_left]
+    exact dot_basis_left i (basisE k)
   have hC (i : Fin 20) : (c i).ofLp = basisE i := rfl
   have hOne (i : Fin 20) : dot one.ofLp (c i).ofLp = 1 := by
     rw [hC, dot_comm]
