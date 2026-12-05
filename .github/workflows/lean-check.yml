@@ -1,0 +1,41 @@
+name: Check Lean research lemmas
+on:
+  push:
+    branches: [research/lean-kernel-check]
+permissions:
+  contents: read
+concurrency:
+  group: lean-blocks-to-coordinates-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          git clone --depth 1 --branch v4.33.1 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
+      - name: Check the bridge from blocks to coordinates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mathlib"
+          lake exe cache get
+          lake env lean --version
+          copy="$RUNNER_TEMP/Deficit20BridgeCheck.lean"
+          cat "$GITHUB_WORKSPACE/ci/fixtures/Deficit20ADECheck.lean" > "$copy"
+          for file in Deficit20Incidence.lean Deficit20Connectivity.lean Deficit20BlocksToCoordinates.lean; do
+            printf '\n' >> "$copy"
+            sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/$file" >> "$copy"
+          done
+          printf '\n#print axioms Order12.Deficit20.extendAtPencilOrClassify137\n' >> "$copy"
+          lake env lean "$copy" | tee "$copy.log"
+          grep -Fq 'extendAtPencilOrClassify137.*depends on axioms' "$copy.log" || grep -Fq 'extendAtPencilOrClassify137' "$copy.log"
+          if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
+            exit 1
+          fi
