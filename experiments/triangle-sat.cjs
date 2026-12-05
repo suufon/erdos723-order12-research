@@ -28,7 +28,20 @@ function firstRowCases(n) {
   return cases;
 }
 
-function checkFirstRowCases(n) {
+function rowCaseName({markedCycle, parts}) {
+  return [markedCycle, ...parts].join('-');
+}
+
+function selectedRowCases(n, {longestRow, rowCase}) {
+  const cases = firstRowCases(n).filter(({markedCycle, parts}) =>
+    !longestRow || (markedCycle >= 2 && parts.every(k => k <= markedCycle + 1)));
+  if (rowCase === undefined) return cases;
+  const selected = cases.find(item => rowCaseName(item) === rowCase);
+  assert(selected, 'no row cycle type matches the requested options');
+  return [selected];
+}
+
+function checkFirstRowCases(n, options) {
   const factorial = k => k < 2 ? 1 : k * factorial(k - 1);
   const derangements = k => k < 2 ? 1 - k :
     (k - 1) * (derangements(k - 1) + derangements(k - 2));
@@ -44,7 +57,13 @@ function checkFirstRowCases(n) {
     orbitSizes[movesZero] += factorial(n - 1) / stabilizer;
   }
   assert.deepEqual(orbitSizes, [derangements(n - 1), derangements(n)]);
-  return {n, classes, orbitSizes};
+  const projectedTypes = [...partitions(n + 1)]
+    .filter(parts => parts.at(-1) >= 3)
+    .map(parts => [parts.at(-1) - 1, ...parts.slice(0, -1)].join('-'));
+  const longestCases = selectedRowCases(n, {longestRow: true}).map(rowCaseName);
+  assert.deepEqual([...longestCases].sort(), projectedTypes.sort());
+  return {n, classes, orbitSizes, longestCases,
+    selected: options.rowCase !== undefined ? selectedRowCases(n, options).map(rowCaseName) : undefined};
 }
 
 function selectMobile(n, removed = 0, rectangle = false) {
@@ -71,7 +90,8 @@ function selectMobile(n, removed = 0, rectangle = false) {
   return {ids, index, shape};
 }
 
-function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exactPairs, rectangle}) {
+function triangleFormula(n, emit, options) {
+  const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle} = options;
   assert(Number.isInteger(n) && n >= 2);
   const labels = Array.from({length: n}, (_, i) => i);
   const cells = labels.flatMap(r => labels.map(c => [r, c]));
@@ -211,16 +231,24 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
     clause('symmetry', [B[cell(i, i)][0]]);
     clause('symmetry', [L[cell(i, i)][i]]);
   }
-  if (canonicalRow) {
-    const choices = [];
-    for (const {permutation} of firstRowCases(n)) {
-      const selected = variable('C', ...permutation);
-      choices.push(selected);
-      for (const i of labels) clause('symmetry', [-selected, L[i][permutation[i]]]);
+  let rowCases;
+  if (canonicalRow || longestRow || rowCase !== undefined) {
+    const cases = selectedRowCases(n, options);
+    assert(cases.length > 0, 'no row cycle type matches the requested options');
+    rowCases = cases.map(rowCaseName);
+    if (cases.length === 1) {
+      for (const i of labels) clause('symmetry', [L[i][cases[0].permutation[i]]]);
+    } else {
+      const choices = [];
+      for (const {permutation} of cases) {
+        const selected = variable('C', ...permutation);
+        choices.push(selected);
+        for (const i of labels) clause('symmetry', [-selected, L[i][permutation[i]]]);
+      }
+      clause('symmetry', choices);
     }
-    clause('symmetry', choices);
   }
-  return {n, kept, rectangle: selection.shape, pointExactGroups, variables, clauses,
+  return {n, kept, rectangle: selection.shape, pointExactGroups, rowCases, variables, clauses,
     total: Object.values(clauses).reduce((a, b) => a + b, 0)};
 }
 
@@ -413,10 +441,12 @@ function fieldControl(q, options) {
   }, ids);
   const assignment = [false];
   const stats = triangleFormula(n, {
-    variable(id, kind, [a, b, c]) {
+    variable(id, kind, coordinates) {
+      const [a, b, c] = coordinates;
       let value;
       switch (kind) {
         case 'L': value = L[a] === b; break;
+        case 'C': value = coordinates.every((k, i) => L[i] === k); break;
         case 'M': value = M[ids[a]] === b; break;
         case 'B': value = B[a][ids[b]]; break;
         case 'E': value = M[ids[a]] === M[ids[b]]; break;
@@ -516,6 +546,8 @@ const partial = optionNames.find(name => /^partial[1-9][0-9]*$/.test(name || '')
 const options = {
   bothSquares: optionNames.includes('dual') || Boolean(partial),
   canonicalRow: optionNames.includes('row'),
+  longestRow: optionNames.includes('longest'),
+  rowCase: optionNames.find(name => name?.startsWith('rowcase='))?.slice(8),
   removed: partial ? Number(partial.slice(7)) : 0,
   exactPairs: Boolean(partial) && optionNames.includes('exact'),
   rectangle: optionNames.includes('rectangle'),
@@ -525,7 +557,7 @@ else if (command === 'verify') console.log(verifyDimacsAssignment(q - 1, path, o
 else if (command === 'stats') console.log(triangleFormula(q - 1, {}, options));
 else if (command === 'control') console.log(fieldControl(q, options));
 else if (command === 'controls') for (const order of [3, 5, 7, 11]) console.log(fieldControl(order, options));
-else if (command === 'row-cases') console.log(checkFirstRowCases(q - 1));
+else if (command === 'row-cases') console.log(checkFirstRowCases(q - 1, options));
 else if (command === 'complete') console.log({q, completedNet: completeTriangleNet(q - 1, fieldTriangle(q))});
 else throw new Error('Usage: node triangle-sat.cjs controls|control ORDER|stats ORDER|row-cases ORDER|dimacs ORDER FILE|verify ORDER FILE');
 }

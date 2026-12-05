@@ -67,3 +67,23 @@ node triangle-sat.cjs stats 12 - partial20 exact
 node triangle-sat.cjs stats 12 - partial20 exact rectangle
 node triangle-sat.cjs dimacs 12 order12-rectangle.cnf partial20 exact rectangle
 ```
+
+### 用最长投影循环分支
+
+以下约简适用于阶数 \(q\) 不是 2 的幂的完整平面。取任意无穷远线 \(\ell\)，再取两条不同的仿射平行线 \(a,b\)，记它们的无穷远点为 \(X\)。令 \(D=\ell\setminus\{X\}\) 为其余 \(q\) 个方向。对 \(b\) 上每个仿射点 \(P\)，定义双射 \(f_P\colon D\to a\setminus\{X\}\)，把 \(d\) 送到过 \(P\)、方向为 \(d\) 的线与 \(a\) 的交点。对固定 \(d\)，随着 \(P\) 变化，\(f_P(d)\) 也遍历 \(a\) 上所有仿射点。
+
+假如所有不同 \(B,C\) 对应的 \(f_C^{-1}f_B\) 都是对合，固定 \(P_0\) 后，置换 \(g_P=f_{P_0}^{-1}f_P\) 都满足 \(g_P^2=1\)。任意两个的乘积也满足平方为 1，所以这些置换彼此交换。它们生成一个有限初等阿贝尔 2 群，且在 \(D\) 上传递。因此 \(q\) 整除一个 2 的幂，矛盾。故可取 \(B,C\) 使 \(T=f_C^{-1}f_B\) 有至少一个长度不小于 3 的循环。\(T\) 无不动点，因为不同的 \(B,C\) 若在同一方向投影到同一点，该方向只能是已排除的 \(X\)。
+
+在 \(T\) 的一个最长循环中选方向 \(Z\)，取 \(Y=T(Z)\) 和 \(A=f_B(Z)=f_C(Y)\)。以 \(A,B,C\) 为三个线束的顶点，以 \(\ell\) 为归一化的额外直线。\(\ell\) 上的三个边点依次为 \(X,Y,Z\)，因此第 0 行是 \(a\)。在这一行上，列标和符号标之间的置换就是 \(T\) 把边 \(Z\to Y\) 缩为一个位置后得到的置换。输入的 0 代表 \(Y\)，输出的 0 代表 \(Z\)，其余标签在两端都代表 \(\ell\) 上同一个内点。于是包含 0 的循环长度为 \(m\ge 2\)，其余循环的长度都至多为 \(m+1\)。
+
+12 阶时，\(T\) 的循环长度分拆为总和 12、每项至少 2，排除全为 2 的分拆。把一个最长循环缩短 1 并标为首项后，恰有 20 个首行类型。对每一型，同时重标行、列、符号即可把具体首行固定为脚本生成的规范代表。此操作在删去矩形前完成。`rowcase=2-3-3-3` 表示包含 0 的循环长度为 2，其余三个循环均长 3。所有 20 个分支若都得到可核验的不可满足证书，即可排除 12 阶平面。
+
+```text
+node triangle-sat.cjs row-cases 12
+node triangle-sat.cjs control 7 - partial6 exact rectangle longest rowcase=6
+node triangle-sat.cjs control 11 - partial20 exact rectangle longest rowcase=10
+node triangle-sat.cjs dimacs 12 order12-longest.cnf partial20 exact rectangle longest
+node triangle-sat.cjs dimacs 12 order12-row11.cnf partial20 exact rectangle longest rowcase=11
+```
+
+两次 12 阶 Z3 限时试跑分别固定首行类型 `11` 和 `2-3-3-3`，各运行 24 秒，均返回超时。两者仍待判定。
