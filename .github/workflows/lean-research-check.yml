@@ -41,4 +41,5 @@ jobs:
           status=0
           check Deficit20Incidence.lean incidenceRows incidenceGram residualIdentities residualEntries || status=1
           check Deficit20RootBound.lean affineTwoDistanceBound affineRootCoordinatesAtLeastTwelve affineRootSpanRankAtLeastTwelve || status=1
+          check Deficit20Bipartite.lean smallBipartiteMomentCases || status=1
           exit "$status"

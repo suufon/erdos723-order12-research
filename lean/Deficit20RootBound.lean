@@ -92,8 +92,8 @@ theorem affineRootSpanRankAtLeastTwelve {R P : Type} [Fintype R] [Fintype P]
   let lift (i : R) : W := ⟨u i, Submodule.subset_span (Set.mem_range_self i)⟩
   let b (i : R) (k : Fin (Module.finrank ℝ W)) : ℝ := basis.repr (lift i) k
   have hExpand (i : R) : (∑ k, b i k • (basis k : P → ℝ)) = u i := by
-    have h := congrArg (fun w : W => (w : P → ℝ)) (basis.sum_repr (lift i))
-    simpa [b, lift] using h
+    have h := congrArg W.subtype (basis.sum_repr (lift i))
+    simpa only [map_sum, map_smul, Submodule.subtype_apply, b, lift] using h
   have hEval (z : P → ℝ) (j : R) :
       (fun k => z ⬝ᵥ (basis k : P → ℝ)) ⬝ᵥ b j = z ⬝ᵥ u j := by
     rw [← hExpand j]
