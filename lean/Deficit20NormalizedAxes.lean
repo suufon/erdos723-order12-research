@@ -20,7 +20,10 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
       (∀ i, proj B (E i) = E i) ∧
       (∀ i k, dot (E i) (E k) = if i = k then 1 else 0) ∧
       (∀ i, dot (vVec B) (E i) = 1) ∧
-      (∀ p : BlockRoot B, uVec B p.1 = E (j (e1 p)) + E (j (e2 p))) := by
+      (∀ p : BlockRoot B, uVec B p.1 = E (j (e1 p)) + E (j (e2 p))) ∧
+      (∀ p : P, (∑ i : Fin 20, dot (uVec B p) (E i)) = (defic B p : ℝ)) ∧
+      (∀ p q : P, dot (uVec B p) (uVec B q) =
+        ∑ i : Fin 20, dot (uVec B p) (E i) * dot (uVec B q) (E i)) := by
   classical
   let W := LinearMap.range (projLin B)
   let onto : (P → ℝ) ≃ₗ[ℝ] EuclideanSpace ℝ P := (WithLp.linearEquiv 2 ℝ (P → ℝ)).symm
@@ -115,6 +118,39 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
       lift (uVec B p.1) ⟨T (basisE p.1), rfl⟩ at h
     rw [map_add] at h
     exact congrArg (fun x : U => x.1.ofLp) h.symm
-  exact ⟨E, hproj, hOrth, hOneE, hRoot⟩
+
+  let image (p : P) : U := lift (uVec B p) ⟨T (basisE p), rfl⟩
+  let coords (p : P) : X := f.symm (image p)
+  have hCoords (p : P) : f (coords p) = image p := f.apply_symm_apply (image p)
+  have hCoeff (p : P) (i : Fin 20) : dot (uVec B p) (E i) = (coords p).ofLp i := by
+    have hh := f.toLinearIsometry.inner_map_map (coords p) (c i)
+    change inner ℝ (f (coords p)) (f (c i)) = inner ℝ (coords p) (c i) at hh
+    rw [hCoords] at hh
+    change inner ℝ (onto (uVec B p)) (f (c i)).1 = inner ℝ (coords p) (c i) at hh
+    rw [euclideanInner_eq_dot, euclideanInner_eq_dot, hC, dot_comm (coords p).ofLp] at hh
+    exact hh.trans (dot_basis_left i (coords p).ofLp)
+  have hPair (p q : P) : dot (uVec B p) (uVec B q) =
+      ∑ i : Fin 20, dot (uVec B p) (E i) * dot (uVec B q) (E i) := by
+    have hh := f.toLinearIsometry.inner_map_map (coords p) (coords q)
+    change inner ℝ (f (coords p)) (f (coords q)) = inner ℝ (coords p) (coords q) at hh
+    rw [hCoords, hCoords] at hh
+    change inner ℝ (onto (uVec B p)) (onto (uVec B q)) = inner ℝ (coords p) (coords q) at hh
+    rw [euclideanInner_eq_dot, euclideanInner_eq_dot] at hh
+    simp_rw [hCoeff]
+    exact hh
+  have hSum (p : P) : (∑ i : Fin 20, dot (uVec B p) (E i)) = (defic B p : ℝ) := by
+    have hh := f.toLinearIsometry.inner_map_map (coords p) one
+    change inner ℝ (f (coords p)) (f one) = inner ℝ (coords p) one at hh
+    have hn := hf none
+    change f one = lift (vVec B) ⟨fun _ => 1, rfl⟩ at hn
+    rw [hCoords, hn] at hh
+    change inner ℝ (onto (uVec B p)) (onto (vVec B)) = inner ℝ (coords p) one at hh
+    rw [euclideanInner_eq_dot, euclideanInner_eq_dot] at hh
+    change dot (uVec B p) (vVec B) = dot (coords p).ofLp (fun _ => 1) at hh
+    rw [dot_uVec_vVec B hp hsize hmeet] at hh
+    simp_rw [hCoeff]
+    simpa only [dot, mul_one] using hh.symm
+
+  exact ⟨E, hproj, hOrth, hOneE, hRoot, hSum, hPair⟩
 
 end Order12.Deficit20
