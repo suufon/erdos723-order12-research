@@ -127,3 +127,25 @@ node experiments/triangle-affine-completion.cjs 7 7 18 omit=6-6-6
 node experiments/triangle-sat.cjs stats 12 - partial44 exact rectangle longest rowcase=11
 node experiments/triangle-affine-completion.cjs 11 11 40 omit=10-10-10-10
 ~~~
+
+
+## 缺五个方向时的精确覆盖
+
+缺五个方向时，团大小界不能保证所有 12 点横截集都是缺失直线。可以保留全部候选团，改为选择其中的一批来精确覆盖未覆盖点对。给定一个阶为 \(q\) 的部分仿射网，余图的边表示尚未同线的点对。新线必须是余图的一个 \(q\) 点团。完整补全要求选择若干个这样的团，使每条余图边在恰好一个选中团中。
+
+反过来，若有这种精确覆盖，则加入旧线后，每对点在恰好一条大小为 \(q\) 的线上。每个点的 \(q^2-1\) 个邻点按这些线分成大小为 \(q-1\) 的组，因此恰有 \(q+1\) 条线经过该点。对一条线 \(\ell\) 和线外的点 \(P\)，经过 \(P\) 的 \(q\) 条线分别连到 \(\ell\) 的 \(q\) 个点，于是还剩恰好一条线经过 \(P\) 且与 \(\ell\) 不交。给定 \(\ell\)，所有与它不相交的线因此两两不相交，并和 \(\ell\) 一起划分全体点。这给出了完整仿射平面。若输入还给了几个方向中的部分直线，它们的平行关系也由相交与否决定。程序从覆盖结果重建这些平行类并再次检查所有点对。
+
+这个判据适用于给定的 12 阶八类网，即 96 条仿射线，加入无穷远线后是 97 条射影线。也可以保留五条额外束线，沿用三角 SAT 编码形成 102 线候选。固定首行为 `2-3-3-3` 的 102 线模型有 32,417 个变量和 642,377 个子句。原生 Glucose 在 60 秒内经历 1,271,301 次冲突，返回 `unknown`。
+
+`affine-pair-cover.cjs` 可直接求覆盖，也可为完整枚举得到的团生成 DIMACS。每个变量对应一个团，每条未覆盖边添加一个恰取一个团的约束。枚举或搜索超出预算时返回相应状态。DIMACS 求解证书只覆盖所生成的公式，团枚举的完备性仍是几何归约的一部分。
+
+~~~text
+node experiments/affine-pair-cover.cjs net.json
+node experiments/affine-pair-cover.cjs net.json net.cnf
+node experiments/triangle-sat.cjs stats 12 - partial55 exact rectangle longest rowcase=2-3-3-3
+node experiments/triangle-affine-completion.cjs 11 11 50 omit=10-10-10-10-10
+~~~
+
+输入 `net.json` 含 `order` 与 `classes`。后者有 \(q+1\) 个元素，每个元素是该方向已知的直线列表，每条线以 \(q\) 个从 0 开始的点号表示。未知方向可为空。
+
+在含五个已知方向的 9 阶对照中，枚举得到了 81 个候选团，并从中选出 45 条线完成覆盖。该对照使用 \(\mathbb F_9=\mathbb F_3[i]/(i^2+1)\)，保留斜率 \(i,i+1,i+2,2i,2i+1\) 的五个方向。11 阶的 83 线三角对照恢复了 50 条缺失线。一个不能补全的 5 阶三类网生成了可独立核验的不可满足证书。两套已知 12 阶 BCK 七类网也经直接枚举确认没有横截线。

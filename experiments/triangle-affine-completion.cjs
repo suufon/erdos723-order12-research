@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {checkAffineClasses, fieldTriangle, projectiveLines, selectMobile,
   verifyDimacsAssignment} = require('./triangle-sat.cjs');
 const {covers, rowBasis} = require('./affine-ternary-completion.cjs');
+const {pairCover} = require('./affine-pair-cover.cjs');
 
 const range = n => Array.from({length: n}, (_, i) => i);
 const mod = (x, p) => (x % p + p) % p;
@@ -168,6 +169,10 @@ function completeFromTriangle(q, p, chart, ids) {
   }
   if (deficits.length >= 3 && q > (deficits.length - 1) ** 2) {
     return {...result, ...completeFromNet(q, classes, pencil, number.get(origin))};
+  }
+  if (deficits.length === 5) {
+    const {completed, ...cover} = pairCover(q, classes);
+    return {...result, ...cover, method: 'pair-cover'};
   }
   if (basis.rank < cap) return {...result, status: 'rank-below-cap'};
   const report = [];
