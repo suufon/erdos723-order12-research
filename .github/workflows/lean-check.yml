@@ -32,13 +32,13 @@ jobs:
           sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/Deficit20Incidence.lean" >> "$copy"
           sed '/^private theorem walkOfSimpleGraphWalk/,$d' "$GITHUB_WORKSPACE/lean/Deficit20BlocksToCoordinates.lean" >> "$copy"
           printf '\nend Order12.Deficit20\n' >> "$copy"
-          for file in Deficit20BipartiteDimension.lean; do
+          for file in Deficit20BipartiteDimension.lean Deficit20IsometryExtension.lean; do
             printf '\n' >> "$copy"
             sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/$file" >> "$copy"
           done
-          printf '\n#print axioms Order12.Deficit20.bipartiteCoordinatesLeTwenty\n' >> "$copy"
+          printf '\n#print axioms Order12.Deficit20.bipartiteCoordinatesLeTwenty\n#print axioms Order12.Deficit20.existsExtendingIsometry\n' >> "$copy"
           lake env lean "$copy" | tee "$copy.log"
-          for declaration in bipartiteCoordinatesLeTwenty; do
+          for declaration in bipartiteCoordinatesLeTwenty existsExtendingIsometry; do
             grep -Fq "Order12.Deficit20.$declaration' depends on axioms:" "$copy.log"
           done
           if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then

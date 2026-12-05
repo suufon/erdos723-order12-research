@@ -245,7 +245,7 @@ theorem bipartiteCoordinatesLeTwenty {P L V : Type}
   have hYEdge (p : R) : dot (w p) y = 2 := by
     change dot (w p) (one - t • s) = 2
     rw [dot_sub_right, dot_smul_right, hEdge p, mul_zero, sub_zero]
-    simp [w, dot_add_left, dot_basisV_left, one]
+    norm_num [w, dot_add_left, dot_basisV_left, one]
   have hDiff : z.1 - y ∈ W := Submodule.sub_mem _ z.2 hyW
   have hZero : dot (z.1 - y) (z.1 - y) = 0 := by
     obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun ℝ).mp hDiff
