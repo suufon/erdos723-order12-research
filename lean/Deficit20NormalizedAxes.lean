@@ -5,7 +5,7 @@ namespace Order12.Deficit20
 
 private theorem euclideanInner_eq_dot {K : Type} [Fintype K]
     (x y : EuclideanSpace ℝ K) : inner ℝ x y = dot x.ofLp y.ofLp := by
-  simp [PiLp.inner_apply, dot, Real.inner_apply, mul_comm]
+  simp [PiLp.inner_apply, dot, mul_comm]
 
 /-- Pad the root model to twenty coordinates, sending its all-ones vector to
 the distinguished vector at the same time as sending each edge to its root. -/
@@ -26,7 +26,7 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
   let onto : (P → ℝ) ≃ₗ[ℝ] EuclideanSpace ℝ P := (WithLp.linearEquiv 2 ℝ (P → ℝ)).symm
   let U := W.map onto.toLinearMap
   let X := EuclideanSpace ℝ (Fin 20)
-  let c (i : Fin 20) : X := EuclideanSpace.single i 1
+  let c (i : Fin 20) : X := WithLp.toLp 2 (basisE i)
   let one : X := WithLp.toLp 2 (fun _ : Fin 20 => (1 : ℝ))
   let lift (x : P → ℝ) (hx : x ∈ W) : U := ⟨onto x, Submodule.mem_map.mpr ⟨x, hx, rfl⟩⟩
   let model : Option (BlockRoot B) → X := fun p => match p with
@@ -41,16 +41,14 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
   have hDimX : Module.finrank ℝ X = 20 := by
     change Module.finrank ℝ (EuclideanSpace ℝ (Fin 20)) = 20
     rw [← LinearEquiv.finrank_eq (WithLp.linearEquiv 2 ℝ (Fin 20 → ℝ)).symm]
-    simp [Module.finrank_pi]
+    simp
   have hDotBasis {K : Type} [Fintype K] [DecidableEq K] (i k : K) :
       dot (basisE i) (basisE k) = if i = k then 1 else 0 := by
     simp only [basisE, dot_basis_left]
-  have hC (i : Fin 20) : (c i).ofLp = basisE i := by
-    ext k
-    simp [c, EuclideanSpace.single, basisE, eq_comm]
+  have hC (i : Fin 20) : (c i).ofLp = basisE i := rfl
   have hOne (i : Fin 20) : dot one.ofLp (c i).ofLp = 1 := by
     rw [hC, dot_comm]
-    simp [basisE, dot_basis_left, one]
+    exact dot_basis_left i (fun _ => 1)
   have hxGram (p q : Option (BlockRoot B)) : inner ℝ (model p) (model q) =
       inner ℝ (real p) (real q) := by
     cases p with
@@ -72,7 +70,7 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
     | some p =>
       cases q with
       | none =>
-        rw [real_inner_comm (model (some p)), real_inner_comm (real (some p))]
+        rw [real_inner_comm (model none) (model (some p)), real_inner_comm (real none) (real (some p))]
         have hDef := (columnDefect_eq_defic B p.1).symm.trans p.2
         change inner ℝ one (c (j (e1 p)) + c (j (e2 p))) =
           inner ℝ (onto (vVec B)) (onto (uVec B p.1))
@@ -99,7 +97,9 @@ theorem normalizedAxesOfModel137 {P L V : Type} [Fintype P] [Fintype L] [Fintype
     change dot (f (c i)).1.ofLp (f (c k)).1.ofLp = _
     rw [← euclideanInner_eq_dot]
     change inner ℝ (f (c i)) (f (c k)) = _
-    rw [f.toLinearIsometry.inner_map_map, euclideanInner_eq_dot, hC, hC, hDotBasis]
+    have hi := f.toLinearIsometry.inner_map_map (c i) (c k)
+    change inner ℝ (f (c i)) (f (c k)) = inner ℝ (c i) (c k) at hi
+    rw [hi, euclideanInner_eq_dot, hC, hC, hDotBasis]
   have hOneE (i) : dot (vVec B) (E i) = 1 := by
     have h := hf none
     change f one = lift (vVec B) ⟨fun _ => 1, rfl⟩ at h

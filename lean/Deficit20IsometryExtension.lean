@@ -60,12 +60,12 @@ theorem isometryEquivOfEqualGram {ι E F : Type*} [Fintype ι]
       exact Prod.ext ha hb
     exact sub_eq_zero.mp hzero
   let toRange : S ≃ₗ[ℝ] LinearMap.range pr₁ := LinearEquiv.ofInjective pr₁ hInj
-  let L : LinearMap.range pr₁ →ₗᵢ[ℝ] F where
-    toLinearMap := pr₂.comp toRange.symm.toLinearMap
-    norm_map' x := by
-      change ‖pr₂ (toRange.symm x)‖ = ‖x.1‖
-      rw [← hNorm]
-      exact congrArg norm (congrArg Subtype.val (toRange.apply_symm_apply x))
+  let L : LinearMap.range pr₁ →ₗᵢ[ℝ] F :=
+    { toLinearMap := pr₂.comp toRange.symm.toLinearMap
+      norm_map' := fun x => by
+        change ‖pr₂ (toRange.symm x)‖ = ‖x.1‖
+        rw [← hNorm]
+        exact congrArg norm (congrArg Subtype.val (toRange.apply_symm_apply x)) }
   obtain ⟨e, he⟩ := existsExtendingIsometry (LinearMap.range pr₁) L hDim
   refine ⟨e, fun i => ?_⟩
   let x : S := ⟨pair i, Submodule.subset_span ⟨i, rfl⟩⟩
