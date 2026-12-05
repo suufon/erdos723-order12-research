@@ -77,7 +77,9 @@ const walk = slice(upstream, '/-- Elementary graph walk.', 'private lemma lagran
 const walkToFun = slice(upstream, 'lemma Walk.toFun', '/- ## Step 1:');
 const source = [
   'import Mathlib',
-  '/- Adapted from ' + upstreamSource + ' at ' + upstreamRevision + ' (Apache-2.0). -/',
+  '/- Adapted from ' + upstreamSource + ' at ' + upstreamRevision + ' (Apache-2.0).',
+  '   Changes: retain reusable declarations, specialize the frame to 137 blocks,',
+  '   and use rank and degree bounds directly in the unsigned edge model. -/',
   'open Finset',
   bound,
   'namespace Order12.Deficit19',
@@ -89,7 +91,37 @@ const source = [
   'end Order12.Deficit19',
   adaptClassification(upstream),
 ];
-const wrapper = "namespace Order12.Deficit20\n\nopen Finset Order12.Deficit19\n\ntheorem rootUnsignedCoordinates {R P : Type} [Fintype R] [Fintype P]\n    [DecidableEq R] [DecidableEq P]\n    (u : R \u2192 P \u2192 \u211d) (v : P \u2192 \u211d) (adj : R \u2192 R \u2192 Prop) [DecidableRel adj]\n    (hnorm : \u2200 p, dot (u p) (u p) = 2)\n    (hgram : \u2200 p q, p \u2260 q \u2192 dot (u p) (u q) = 0 \u2228 dot (u p) (u q) = 1)\n    (hcommon : \u2200 p, dot v (u p) = 2)\n    (hadj : \u2200 p q, adj p q \u2194 p \u2260 q \u2227 dot (u p) (u q) = 1)\n    (h70 : 70 \u2264 Fintype.card R)\n    (hdim : Module.finrank \u211d (Submodule.span \u211d (Set.range u)) \u2264 20)\n    (hdeg : \u2200 p, 5 \u2264 (univ.filter (adj p)).card)\n    (hcomm4 : \u2200 p q, p \u2260 q \u2192 \u00ac adj p q \u2192 (univ.filter (adj p) \u2229 univ.filter (adj q)).card \u2264 4)\n    (hconnR : \u2200 p q : R, \u2203 k, Walk adj k p q) :\n    \u2203 (V : Type) (_ : Fintype V) (_ : DecidableEq V) (e1 e2 : R \u2192 V),\n      Fintype.card V \u2264 21 \u2227\n      (\u2200 p, e1 p \u2260 e2 p) \u2227\n      (\u2200 p q : R, ({e1 p, e2 p} : Finset V) = {e1 q, e2 q} \u2194 p = q) \u2227\n      (\u2200 p q : R, dot (u p) (u q) =\n        dot (fun k : V => (if k = e1 p then (1 : \u211d) else 0) + (if k = e2 p then 1 else 0))\n            (fun k : V => (if k = e1 q then (1 : \u211d) else 0) + (if k = e2 q then 1 else 0))) \u2227\n      (\u2200 k : V, \u2203 p, e1 p = k \u2228 e2 p = k) \u2227\n      (\u2200 a b : V, \u2203 k, Walk (fun x y : V =>\n         \u2203 p, (e1 p = x \u2227 e2 p = y) \u2228 (e1 p = y \u2227 e2 p = x)) k a b) := by\n  have hlower := affineRootSpanRankAtLeastTwelve u v hnorm hgram hcommon h70\n  exact Order12.Deficit19Roots.ADEModel.unsignedEdgeModelOfRank\n    u adj hnorm hgram hadj hlower hdim hdeg hcomm4 hconnR\n\nend Order12.Deficit20\n";
+const wrapper = `namespace Order12.Deficit20
+
+open Finset Order12.Deficit19
+
+theorem rootUnsignedCoordinates {R P : Type} [Fintype R] [Fintype P]
+    [DecidableEq R] [DecidableEq P]
+    (u : R → P → ℝ) (v : P → ℝ) (adj : R → R → Prop) [DecidableRel adj]
+    (hnorm : ∀ p, dot (u p) (u p) = 2)
+    (hgram : ∀ p q, p ≠ q → dot (u p) (u q) = 0 ∨ dot (u p) (u q) = 1)
+    (hcommon : ∀ p, dot v (u p) = 2)
+    (hadj : ∀ p q, adj p q ↔ p ≠ q ∧ dot (u p) (u q) = 1)
+    (h70 : 70 ≤ Fintype.card R)
+    (hdim : Module.finrank ℝ (Submodule.span ℝ (Set.range u)) ≤ 20)
+    (hdeg : ∀ p, 5 ≤ (univ.filter (adj p)).card)
+    (hcomm4 : ∀ p q, p ≠ q → ¬ adj p q → (univ.filter (adj p) ∩ univ.filter (adj q)).card ≤ 4)
+    (hconnR : ∀ p q : R, ∃ k, Walk adj k p q) :
+    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V) (e1 e2 : R → V),
+      Fintype.card V ≤ 21 ∧
+      (∀ p, e1 p ≠ e2 p) ∧
+      (∀ p q : R, ({e1 p, e2 p} : Finset V) = {e1 q, e2 q} ↔ p = q) ∧
+      (∀ p q : R, dot (u p) (u q) =
+        dot (fun k : V => (if k = e1 p then (1 : ℝ) else 0) + (if k = e2 p then 1 else 0))
+            (fun k : V => (if k = e1 q then (1 : ℝ) else 0) + (if k = e2 q then 1 else 0))) ∧
+      (∀ k : V, ∃ p, e1 p = k ∨ e2 p = k) ∧
+      (∀ a b : V, ∃ k, Walk (fun x y : V =>
+         ∃ p, (e1 p = x ∧ e2 p = y) ∨ (e1 p = y ∧ e2 p = x)) k a b) := by
+  have hlower := affineRootSpanRankAtLeastTwelve u v hnorm hgram hcommon h70
+  exact Order12.Deficit19Roots.ADEModel.unsignedEdgeModelOfRank
+    u adj hnorm hgram hadj hlower hdim hdeg hcomm4 hconnR
+
+end Order12.Deficit20
+`;
 source.push(wrapper);
 fs.writeFileSync(output, source.join('\n\n') + '\n');
-

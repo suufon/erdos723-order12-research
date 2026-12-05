@@ -42,9 +42,8 @@ jobs:
           check Deficit20Incidence.lean incidenceRows incidenceGram residualIdentities residualEntries || status=1
           check Deficit20RootBound.lean affineTwoDistanceBound affineRootCoordinatesAtLeastTwelve affineRootSpanRankAtLeastTwelve || status=1
           check Deficit20Bipartite.lean smallBipartiteMomentCases || status=1
-          upstream=https://raw.githubusercontent.com/lefttosolve2/open-math-agents/1c0dc481caf15fcb6713e694ecd98154685bf387/proofs/Erdos723.erdos_723.variants.eq_12.R1.H1.R1.H1.R1.H1.R1.H2.lean
-          curl --fail --silent --show-error --location "$upstream" -o "$RUNNER_TEMP/Deficit19.lean"
-          node "$GITHUB_WORKSPACE/experiments/reuse-deficit19-ade.cjs" "$RUNNER_TEMP/Deficit19.lean" "$GITHUB_WORKSPACE/lean/Deficit20RootBound.lean" "$RUNNER_TEMP/Deficit20ADECheck.lean"
+          check Deficit20Connectivity.lean rootsAtLeastSeventy rootNeighborCountLower rootCommonNeighborsAtMostFour || status=1
+          cp "$GITHUB_WORKSPACE/ci/fixtures/Deficit20ADECheck.lean" "$RUNNER_TEMP/Deficit20ADECheck.lean"
           printf '\n#print axioms Order12.Deficit19.dot_vVec_self_137\n#print axioms Order12.Deficit19.finrank_range_projLin_137\n#print axioms Order12.Deficit20.rootUnsignedCoordinates\n' >> "$RUNNER_TEMP/Deficit20ADECheck.lean"
           lake env lean "$RUNNER_TEMP/Deficit20ADECheck.lean" | tee "$RUNNER_TEMP/ade.log" || status=1
           if grep -Eq 'sorryAx|uses .sorry.' "$RUNNER_TEMP/ade.log"; then status=1; fi

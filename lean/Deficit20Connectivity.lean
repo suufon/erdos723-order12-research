@@ -205,3 +205,115 @@ theorem noSmallRootCutFromSize {P : Type} [Fintype P] [DecidableEq P]
   exact noSmallGramComponent G d S H hSym hGram hrow hroot hsmall hH hhmass hseal
 
 end Order12.Deficit20
+
+namespace Order12.Deficit20
+
+def rootNeighbors {P : Type} [Fintype P] [DecidableEq P]
+    (G : Matrix P P ℤ) (d : P → ℤ) (p : P) : Finset P :=
+  Finset.univ.filter (fun q => q ≠ p ∧ d q = 2 ∧ G p q = 1)
+
+private theorem residualNonnegative {P : Type}
+    (G : Matrix P P ℤ) (d : P → ℤ)
+    (hdiag : ∀ p, G p p = d p)
+    (hoff : ∀ p q, p ≠ q → G p q = 0 ∨ G p q = 1)
+    (hdef : ∀ p, d p = 0 ∨ 2 ≤ d p) (p q : P) : 0 ≤ G p q := by
+  by_cases he : p = q
+  · subst q
+    rw [hdiag]
+    rcases hdef p with h | h <;> omega
+  · rcases hoff p q he with h | h <;> omega
+
+theorem rootsAtLeastSeventy {P : Type} [Fintype P] (d : P → ℤ)
+    (hdef : ∀ p, d p = 0 ∨ 2 ≤ d p)
+    (hmass : ∑ p, d p = 260) (hexcess : ∑ p, d p * (d p - 2) = 120) :
+    70 ≤ (Finset.univ.filter (fun p => d p = 2)).card := by
+  have hPoint (p) : d p ≤ d p * (d p - 2) + (if d p = 2 then 2 else 0) := by
+    rcases hdef p with h0 | h2
+    · simp [h0]
+    · by_cases he : d p = 2
+      · norm_num [he]
+      · simp only [he, if_false, add_zero]
+        have hp : 0 ≤ d p * (d p - 3) := mul_nonneg (by omega) (by omega)
+        nlinarith only [hp]
+  have hSum := Finset.sum_le_sum (s := Finset.univ) (fun p _ => hPoint p)
+  rw [Finset.sum_add_distrib, hexcess, hmass, ← Finset.sum_filter] at hSum
+  simp only [Finset.sum_const, nsmul_eq_mul] at hSum
+  omega
+
+theorem rootNeighborCountLower {P : Type} [Fintype P] [DecidableEq P]
+    (G : Matrix P P ℤ) (d : P → ℤ)
+    (hSym : Gᵀ = G)
+    (hdiag : ∀ p, G p p = d p)
+    (hoff : ∀ p q, p ≠ q → G p q = 0 ∨ G p q = 1)
+    (hdef : ∀ p, d p = 0 ∨ 2 ≤ d p)
+    (hrow : ∀ p, ∑ q, G p q = 13 * d p)
+    (hweighted : ∀ p, ∑ q, G p q * d q = 32 * d p)
+    {p : P} (hp : d p = 2) : 12 ≤ (rootNeighbors G d p).card := by
+  classical
+  let N := rootNeighbors G d p
+  have hPoint (q : P) : (3 - d q) * G p q ≤
+      (if q = p then 2 else 0) + (if q ∈ N then 1 else 0) := by
+    by_cases he : q = p
+    · subst q
+      simp [N, rootNeighbors, hdiag, hp]
+    · by_cases hdq : d q = 2
+      · rcases hoff p q (Ne.symm he) with h | h <;>
+          simp [N, rootNeighbors, he, hdq, h]
+      · have hn : q ∉ N := by simp [N, rootNeighbors, hdq]
+        simp only [he, hn, if_false, add_zero]
+        rcases hdef q with h0 | h2
+        · have hz := zeroDefectRow G d (residualNonnegative G d hdiag hoff hdef) hrow h0 p
+          have hEq : G q p = G p q := congrFun (congrFun hSym p) q
+          simp [← hEq, hz]
+        · exact mul_nonpos_of_nonpos_of_nonneg (by omega) (residualNonnegative G d hdiag hoff hdef p q)
+  have hSum : (∑ q, (3 - d q) * G p q) = 14 := by
+    calc
+      (∑ q, (3 - d q) * G p q) = ∑ q, (3 * G p q - G p q * d q) :=
+        Finset.sum_congr rfl (fun q _ => by ring)
+      _ = _ := by
+        rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hrow, hweighted, hp]
+        norm_num
+  have hBound (s : Finset P) :
+      (∑ q, (if q = p then (2 : ℤ) else 0) + (if q ∈ s then (1 : ℤ) else 0)) =
+        2 + (s.card : ℤ) := by
+    simp [Finset.sum_add_distrib]
+  have hh := Finset.sum_le_sum (s := Finset.univ) (fun q _ => hPoint q)
+  rw [hSum, hBound] at hh
+  change 12 ≤ N.card
+  omega
+
+theorem rootCommonNeighborsAtMostFour {P : Type} [Fintype P] [DecidableEq P]
+    (G : Matrix P P ℤ) (d : P → ℤ)
+    (hSym : Gᵀ = G) (hGram : G * G = 12 * G + Matrix.vecMulVec d d)
+    (hdiag : ∀ p, G p p = d p)
+    (hoff : ∀ p q, p ≠ q → G p q = 0 ∨ G p q = 1)
+    (hdef : ∀ p, d p = 0 ∨ 2 ≤ d p)
+    {p q : P} (hp : d p = 2) (hq : d q = 2) (h0 : G p q = 0) :
+    (rootNeighbors G d p ∩ rootNeighbors G d q).card ≤ 4 := by
+  classical
+  let S := rootNeighbors G d p ∩ rootNeighbors G d q
+  have hGramEntry := congrFun (congrFun hGram p) q
+  have hScale : ((12 : Matrix P P ℤ) * G) p q = 12 * G p q := by
+    simp [Matrix.mul_apply, Matrix.ofNat_apply, ite_mul]
+  have hGramEntry' : (∑ r, G p r * G r q) = 4 := by
+    change (∑ r, G p r * G r q) = ((12 : Matrix P P ℤ) * G) p q + d p * d q at hGramEntry
+    simpa [hScale, h0, hp, hq] using hGramEntry
+  have hSum : (S.card : ℤ) ≤ 4 := by
+    calc
+      (S.card : ℤ) = ∑ _r ∈ S, (1 : ℤ) := by simp
+      _ = ∑ r ∈ S, G p r * G r q := by
+        apply Finset.sum_congr rfl
+        intro r hr
+        have hrp := (Finset.mem_filter.mp (Finset.mem_inter.mp hr).1).2.2.2
+        have hrq := (Finset.mem_filter.mp (Finset.mem_inter.mp hr).2).2.2.2
+        have he : G r q = G q r := congrFun (congrFun hSym q) r
+        rw [he, hrp, hrq]
+        norm_num
+      _ ≤ ∑ r, G p r * G r q :=
+        Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) (fun r _ _ =>
+          mul_nonneg (residualNonnegative G d hdiag hoff hdef p r)
+            (residualNonnegative G d hdiag hoff hdef r q))
+      _ = 4 := hGramEntry'
+  exact_mod_cast hSum
+
+end Order12.Deficit20
