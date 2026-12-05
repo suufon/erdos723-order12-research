@@ -22,7 +22,9 @@ theorem extendingBlockOfIntegralAxis {P L : Type} [Fintype P] [Fintype L]
     unfold basisE
     rw [dot_basis_left]
   have hSumX : ∑ p, x p = 1 := by
-    simpa [vVec, proj_symm, hx, dot] using hxv
+    unfold vVec at hxv
+    rw [proj_symm, hx] at hxv
+    simpa [dot] using hxv
   have hCardR : (∑ p, (c p : ℝ)) = 13 := by
     simp_rw [hc, hPoint]
     rw [T_sum hp, hSumX, mul_one]
@@ -119,13 +121,14 @@ theorem integralCoordinatesOfFrame137 {P L V : Type} [Fintype P] [Fintype L] [Fi
           rw [Int.cast_sum]
           apply sum_congr rfl
           intro p hp
-          exact (hInt p hp).choose_spec.trans (by simp [val, hp])
+          rw [val, dif_pos hp]
+          exact (hInt p hp).choose_spec
         have hOne := hBlockSums l i₀
         rw [← add_sum_erase _ _ (hMember l hl), hk, hSum] at hOne
-        have he : (((2 * (k + ∑ p ∈ (B l).erase p₀, val p) + 1 : ℤ)) : ℝ) = 2 := by
-          push_cast
-          linarith only [hOne]
-        have heZ : 2 * (k + ∑ p ∈ (B l).erase p₀, val p) + 1 = 2 := by exact_mod_cast he
+        let K : ℤ := ∑ p ∈ (B l).erase p₀, val p
+        change (k : ℝ) + 1 / 2 + (K : ℝ) = 1 at hOne
+        have he : 2 * ((k : ℝ) + (K : ℝ)) + 1 = 2 := by linarith only [hOne]
+        have heZ : 2 * (k + K) + 1 = 2 := by exact_mod_cast he
         omega
       let pick (l : L) : P := if h : l ∈ D then (hOther l h).choose else p₀
       have hPick (l) (hl : l ∈ D) : pick l ∈ H.erase p₀ ∧ pick l ∈ B l := by
@@ -156,7 +159,7 @@ theorem integralCoordinatesOfFrame137 {P L V : Type} [Fintype P] [Fintype L] [Fi
         ring
       have hR : ∑ p ∈ R, ∑ i : V, coord p i ^ 2 = 2 * (R.card : ℝ) := by
         rw [sum_congr rfl (fun p hp => hRootEnergy p (mem_filter.mp hp).2)]
-        simp [sum_const, nsmul_eq_mul, mul_comm]
+        simp [R, d, sum_const, nsmul_eq_mul, mul_comm]
       have hH : (H.card : ℝ) * ((Fintype.card V : ℝ) / 4) ≤ ∑ p ∈ H, ∑ i : V, coord p i ^ 2 := by
         calc
           _ = ∑ _p ∈ H, (Fintype.card V : ℝ) / 4 := by simp [sum_const, nsmul_eq_mul]
