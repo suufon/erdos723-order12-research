@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const {constrainFailure} = require('./non-desargues-constraints.cjs');
 
 function* partitions(n, min = 2) {
   if (n === 0) yield [];
@@ -99,7 +100,11 @@ function selectMobile(n, removed = 0, rectangle = false, rowDeficits) {
 }
 
 function triangleFormula(n, emit, options) {
-  const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle, rowDeficits} = options;
+  const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle, rowDeficits,
+    nonDesargues, centerCase} = options;
+  assert(!centerCase || nonDesargues, 'a center type requires non-desargues');
+  assert(!nonDesargues || (!canonicalRow && !longestRow && !rowCase),
+    'the Desargues-failure anchor has a separate choice of triangle and reference line');
   assert(Number.isInteger(n) && n >= 2);
   const labels = Array.from({length: n}, (_, i) => i);
   const cells = labels.flatMap(r => labels.map(c => [r, c]));
@@ -111,6 +116,7 @@ function triangleFormula(n, emit, options) {
   let pointExactGroups = 0;
   let variables = 0;
   const clauses = {latin: 0, grid: 0, symbol: 0, intersection: 0, symmetry: 0};
+  if (nonDesargues) clauses.desargues = 0;
   const variable = (kind, ...coordinates) => {
     const id = ++variables;
     emit.variable?.(id, kind, coordinates);
@@ -239,6 +245,7 @@ function triangleFormula(n, emit, options) {
     clause('symmetry', [B[cell(i, i)][0]]);
     clause('symmetry', [L[cell(i, i)][i]]);
   }
+  if (nonDesargues) constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase});
   let rowCases;
   if (canonicalRow || longestRow || rowCase !== undefined) {
     const cases = selectedRowCases(n, options);
@@ -445,8 +452,11 @@ function completeTriangleNet(n, chart) {
 }
 
 function fieldControl(q, options) {
+  return checkTriangleWitness(q, fieldTriangle(q), options);
+}
+
+function checkTriangleWitness(q, chart, options, seedValue) {
   const n = q - 1;
-  const chart = fieldTriangle(q);
   verifyConfiguration(n, chart);
   const {L, M, B} = chart;
   const {ids} = selectMobile(n, options.removed, options.rectangle, options.rowDeficits);
@@ -471,7 +481,9 @@ function fieldControl(q, options) {
         case 'I':
           value = B.slice(c * n, (c + 1) * n).some(row => row[ids[a]] && row[ids[b]]);
           break;
-        default: throw new Error('Unrecognized variable kind ' + kind);
+        default:
+          assert(seedValue && kind.startsWith('D'), 'Unrecognized variable kind ' + kind);
+          value = seedValue(kind, coordinates);
       }
       assignment[id] = value;
     },
@@ -566,6 +578,8 @@ const options = {
   exactPairs: Boolean(partial) && optionNames.includes('exact'),
   rectangle: optionNames.includes('rectangle'),
   rowDeficits: optionNames.find(name => name?.startsWith('omit='))?.slice(5).split('-').map(Number),
+  nonDesargues: optionNames.includes('non-desargues'),
+  centerCase: optionNames.find(name => name?.startsWith('center='))?.slice(7),
 };
 if (command === 'dimacs') console.log(writeDimacs(q - 1, path, options));
 else if (command === 'verify') console.log(verifyDimacsAssignment(q - 1, path, options));
@@ -577,4 +591,4 @@ else if (command === 'complete') console.log({q, completedNet: completeTriangleN
 else throw new Error('Usage: node triangle-sat.cjs controls|control ORDER|stats ORDER|row-cases ORDER|dimacs ORDER FILE|verify ORDER FILE');
 }
 
-module.exports = {checkAffineClasses, fieldTriangle, projectiveLines, selectMobile, triangleNet, verifyDimacsAssignment, writeDimacs};
+module.exports = {checkAffineClasses, checkTriangleWitness, fieldTriangle, projectiveLines, selectMobile, triangleNet, verifyDimacsAssignment, writeDimacs};
