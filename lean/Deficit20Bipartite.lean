@@ -15,6 +15,9 @@ theorem smallBipartiteMomentCases {e n3 n4 n5 n6 n7 n8 : Nat} (he : e ≤ 81)
   have h7 : n7 = 0 := by omega
   have h8 : n8 = 0 := by omega
   have hd : n4 % 3 = 0 := by omega
-  omega
+  have hb4 : n4 ≤ 5 := by omega
+  have hb5 : n5 ≤ 2 := by omega
+  have hb6 : n6 ≤ 1 := by omega
+  interval_cases n4 <;> interval_cases n5 <;> interval_cases n6 <;> omega
 
 end Order12.Deficit20
