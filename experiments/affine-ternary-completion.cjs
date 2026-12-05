@@ -38,19 +38,20 @@ function classesFromLabels(q, labels) {
   });
 }
 
-function transversals(q, classes, visit) {
+function transversals(q, classes, visit, origin) {
   const labels = classes.slice(1).map(parallel => {
     const at = Array(q * q);
     parallel.forEach((line, id) => line.forEach(point => { at[point] = id; }));
     return at;
   });
   const used = labels.map(() => new Uint8Array(q));
+  const rows = classes[0].map(line => origin !== undefined && line.includes(origin) ? [origin] : line);
   function choose(i, points) {
     if (i === q) {
       visit(points.slice());
       return;
     }
-    for (const point of classes[0][i]) {
+    for (const point of rows[i]) {
       if (labels.some((label, d) => used[d][label[point]])) continue;
       labels.forEach((label, d) => { used[d][label[point]] = 1; });
       points.push(point);
@@ -272,4 +273,4 @@ if (require.main === module) {
   console.log(JSON.stringify(auditOneRankShortGeometry()));
 }
 
-module.exports = {auditNet, covers, rowBasis};
+module.exports = {auditNet, classesFromLabels, covers, rowBasis, transversals};
