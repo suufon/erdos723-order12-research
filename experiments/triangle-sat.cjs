@@ -245,7 +245,8 @@ function triangleFormula(n, emit, options) {
     clause('symmetry', [B[cell(i, i)][0]]);
     clause('symmetry', [L[cell(i, i)][i]]);
   }
-  if (nonDesargues) constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase});
+  const desarguesCenters = nonDesargues
+    ? constrainFailure({n, mobile, L, M, B, variable, clause, exactlyOne, centerCase}) : undefined;
   let rowCases;
   if (canonicalRow || longestRow || rowCase !== undefined) {
     const cases = selectedRowCases(n, options);
@@ -263,7 +264,9 @@ function triangleFormula(n, emit, options) {
       clause('symmetry', choices);
     }
   }
-  return {n, kept, rectangle: selection.shape, rowDeficits, pointExactGroups, rowCases, variables, clauses,
+
+  return {n, kept, rectangle: selection.shape, rowDeficits, pointExactGroups, rowCases, desarguesCenters,
+    variables, clauses,
     total: Object.values(clauses).reduce((a, b) => a + b, 0)};
 }
 

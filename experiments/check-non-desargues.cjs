@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {checkTriangleWitness, selectMobile} = require('./triangle-sat.cjs');
+const {centerTypes, centersForRows, placeCenter} = require('./non-desargues-constraints.cjs');
 
 const range = n => Array.from({length: n}, (_, i) => i);
 
@@ -49,6 +50,12 @@ function orientFailure({lines, join, meet}, corners, mates, center) {
     const [r0, c0, s0] = sides.map((line, d) =>
       lines[join[vertices[d]][meet[line][anchor]]].includes(center));
     if ((!c0 && s0) || (r0 && c0 && s0)) continue;
+    if (!c0 && !s0) {
+      const protectedRows = mateSides.filter(l => vertices.every(p => !lines[l].includes(p)))
+        .map(l => meet[join[a][meet[sides[0]][l]]][anchor]);
+      if (protectedRows.includes(meet[join[c][center]][anchor]) &&
+          !protectedRows.includes(meet[join[b][center]][anchor])) continue;
+    }
     return {vertices, mates: paired, center, sides, mateSides, anchor};
   }
   throw new Error('No permissible orientation of a failure');
@@ -90,12 +97,25 @@ function chartFromFailure(q, plane, failure, options) {
   const {vertices, mates, center, sides, mateSides, anchor} = failure;
   const axisPoints = sides.map(side => meet[side][anchor]);
   const inside = point => sides.every(side => !lines[side].includes(point));
-  const required = vertices.map(a => meet[join[a][center]][anchor]);
-  for (const side of mateSides.filter(l => vertices.every(a => !lines[l].includes(a)))) {
-    required.push(meet[join[vertices[0]][meet[sides[0]][side]]][anchor]);
-  }
-  const labels = [...new Set([...required, ...lines[anchor]].filter(inside))];
-  assert.equal(labels.length, n - 1);
+  const ids = selectMobile(n, options.removed, options.rectangle, options.rowDeficits).ids;
+  const fullRows = range(n).filter(r => ids.filter(i => Math.floor(i / n) === r).length === n);
+  const centerPoints = vertices.map(a => meet[join[a][center]][anchor]);
+  const positiveCenter = centerPoints.filter(inside);
+  assert.equal(new Set(positiveCenter).size, positiveCenter.length);
+  const type = centerPoints.map(point => positiveCenter.indexOf(point) + 1);
+  const protectedPoints = [...new Set(mateSides.filter(l => vertices.every(a => !lines[l].includes(a)))
+    .map(side => meet[join[vertices[0]][meet[sides[0]][side]]][anchor]).filter(inside))];
+  const protectedLabels = new Set(protectedPoints.filter(p => positiveCenter.includes(p))
+    .map(p => positiveCenter.indexOf(p) + 1));
+  const sparePoints = protectedPoints.filter(p => !positiveCenter.includes(p));
+  const moved = placeCenter(n, type, protectedLabels, sparePoints.length, fullRows);
+  const labels = Array(n - 1).fill(null);
+  moved.forEach((label, d) => { if (label) labels[label - 1] = centerPoints[d]; });
+  const emptyRows = fullRows.filter(r => r !== 0 && labels[r - 1] === null);
+  sparePoints.forEach((point, i) => { labels[emptyRows[i] - 1] = point; });
+  const rest = lines[anchor].filter(p => inside(p) && !labels.includes(p));
+  for (let i = 0; i < labels.length; i++) if (labels[i] === null) labels[i] = rest.shift();
+  assert.equal(rest.length, 0);
   const pencils = vertices.map((vertex, d) =>
     [axisPoints[d], ...labels].map(point => join[vertex][point]));
   const exterior = pencils.map((pencil, d) => pencil.map(line => meet[sides[d]][line]));
@@ -120,7 +140,6 @@ function chartFromFailure(q, plane, failure, options) {
     for (const point of lines[line]) if (index[point] >= 0) B[index[point]][id] = true;
   }
 
-  const ids = selectMobile(n, options.removed, options.rectangle, options.rowDeficits).ids;
   const matePoints = mates.map((point, d) => index[point] >= 0 ? index[point]
     : size + n * d + exterior[d].indexOf(point));
   const chosenLines = mateSides.map(line => {
@@ -143,17 +162,56 @@ function chartFromFailure(q, plane, failure, options) {
   return {chart: {L, M, B}, seed};
 }
 
+function verifyLayouts() {
+  const n = 11;
+  const labelRows = range(n - 1).map(i => i + 1);
+  const supports = range(1 << labelRows.length).map(mask =>
+    labelRows.filter((_, i) => mask & (1 << i))).filter(rows => rows.length <= 3);
+  const summaries = [];
+  for (const kept of [7, 6, 5, 4]) {
+    const full = range(kept);
+    const choices = centersForRows(n, full).map(xs => xs.join(''));
+    let inspected = 0;
+    for (const type of centerTypes()) for (const support of supports) {
+      const positives = type.filter(k => k);
+      const protectedLabels = new Set(support.filter(k => positives.includes(k)));
+      const [, column, symbol] = type;
+      if (column && symbol && protectedLabels.has(symbol) && !protectedLabels.has(column)) {
+        protectedLabels.delete(symbol);
+        protectedLabels.add(column);
+      }
+      const spare = support.length - protectedLabels.size;
+      const placed = placeCenter(n, type, protectedLabels, spare, full);
+      assert(choices.includes(placed.join('')));
+      assert.equal(new Set(placed.filter(k => k)).size, positives.length);
+      for (const k of protectedLabels) assert(full.includes(placed[type.indexOf(k)]));
+      assert(full.filter(k => k && !placed.includes(k)).length >= spare);
+      inspected++;
+    }
+    summaries.push({keptRows: kept, inspected, choices});
+  }
+  assert.deepEqual(summaries.map(row => row.choices.length), [5, 6, 9, 17]);
+  return summaries;
+}
+
 if (require.main === module) {
   const [, , path, order = '9', removed = '0'] = process.argv;
-  const q = Number(order);
-  const options = {bothSquares: true, nonDesargues: true, exactPairs: true, removed: Number(removed),
-    rowDeficits: Number(removed) ? [Number(removed)] : undefined};
-  const plane = readPlane(path, q);
-  const failure = findFailure(plane);
-  assert(failure, 'no non-Desarguesian configuration found');
-  const {chart, seed} = chartFromFailure(q, plane, failure, options);
-  const {checked, clauses, variables, total} = checkTriangleWitness(q, chart, options, seed);
-  console.log(JSON.stringify({q, checked, clauses, variables, total, failure}));
+  if (path === '--centers') {
+    for (const row of verifyLayouts()) console.log(JSON.stringify(row));
+  } else {
+    const q = Number(order);
+    const deficit = Number(removed);
+    const rowDeficits = [];
+    for (let left = deficit; left > 0; left -= q - 1) rowDeficits.push(Math.min(left, q - 1));
+    const options = {bothSquares: true, nonDesargues: true, exactPairs: true, removed: deficit,
+      rowDeficits: deficit ? rowDeficits : undefined};
+    const plane = readPlane(path, q);
+    const failure = findFailure(plane);
+    assert(failure, 'no non-Desarguesian configuration found');
+    const {chart, seed} = chartFromFailure(q, plane, failure, options);
+    const {checked, clauses, variables, total} = checkTriangleWitness(q, chart, options, seed);
+    console.log(JSON.stringify({q, checked, clauses, variables, total, failure}));
+  }
 }
 
 module.exports = {readPlane, findFailure, chartFromFailure};

@@ -170,7 +170,7 @@ function completeFromTriangle(q, p, chart, ids) {
   if (deficits.length >= 3 && q > (deficits.length - 1) ** 2) {
     return {...result, ...completeFromNet(q, classes, pencil, number.get(origin))};
   }
-  if (deficits.length === 5) {
+  if (deficits.length >= 5) {
     const {completed, ...cover} = pairCover(q, classes);
     return {...result, ...cover, method: 'pair-cover'};
   }
