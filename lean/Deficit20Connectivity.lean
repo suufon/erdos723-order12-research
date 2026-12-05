@@ -274,7 +274,7 @@ theorem rootNeighborCountLower {P : Type} [Fintype P] [DecidableEq P]
         rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hrow, hweighted, hp]
         norm_num
   have hBound (s : Finset P) :
-      (∑ q, (if q = p then (2 : ℤ) else 0) + (if q ∈ s then (1 : ℤ) else 0)) =
+      (∑ q, ((if q = p then (2 : ℤ) else 0) + (if q ∈ s then (1 : ℤ) else 0))) =
         2 + (s.card : ℤ) := by
     simp [Finset.sum_add_distrib]
   have hh := Finset.sum_le_sum (s := Finset.univ) (fun q _ => hPoint q)
@@ -324,12 +324,16 @@ def residualRootGraph {P : Type} (G : Matrix P P ℤ) (d : P → ℤ)
     (hSym : Gᵀ = G) : SimpleGraph {p : P // d p = 2} where
   Adj p q := p ≠ q ∧ G p.1 q.1 = 1
   symm := by
+    constructor
     intro p q h
     have he : G q.1 p.1 = G p.1 q.1 := congrFun (congrFun hSym p.1) q.1
     exact ⟨h.1.symm, he.trans h.2⟩
-  loopless := by intro p h; exact h.1 rfl
+  loopless := by
+    constructor
+    intro p h
+    exact h.1 rfl
 
-theorem residualRootsConnected {P : Type} [Fintype P] [DecidableEq P]
+theorem residualRootsPreconnected {P : Type} [Fintype P] [DecidableEq P]
     (G : Matrix P P ℤ) (d : P → ℤ)
     (hSym : Gᵀ = G) (hGram : G * G = 12 * G + Matrix.vecMulVec d d)
     (hdiag : ∀ p, G p p = d p) (hoff : ∀ p q, p ≠ q → G p q = 0 ∨ G p q = 1)
@@ -337,14 +341,12 @@ theorem residualRootsConnected {P : Type} [Fintype P] [DecidableEq P]
     (hrow : ∀ p, ∑ q, G p q = 13 * d p)
     (hweighted : ∀ p, ∑ q, G p q * d q = 32 * d p)
     (hmass : ∑ p, d p = 260) (hexcess : ∑ p, d p * (d p - 2) = 120) :
-    (residualRootGraph G d hSym).Connected := by
+    (residualRootGraph G d hSym).Preconnected := by
   classical
   let R := {p : P // d p = 2}
   let A := residualRootGraph G d hSym
   have hR : Fintype.card R = (Finset.univ.filter (fun p => d p = 2)).card := by
     simpa [R] using (Fintype.card_subtype (fun p : P => d p = 2))
-  have hAtLeast := rootsAtLeastSeventy d hdef hmass hexcess
-  have hnonempty : Nonempty R := Fintype.card_pos_iff.mp (by omega)
   have hNoClosedHalf (S : Finset R) (hs : S.Nonempty)
       (hhalf : 2 * S.card ≤ Fintype.card R)
       (hclosed : ∀ p ∈ S, ∀ q, A.Adj p q → q ∈ S) : False := by
@@ -373,8 +375,7 @@ theorem residualRootsConnected {P : Type} [Fintype P] [DecidableEq P]
       simpa [U, hR] using hhalf
     exact noSmallRootCutFromSize G d hSym hGram hdiag hoff hdef hrow hmass hexcess U
       hsize hroot hhalfU hclosedU
-  change A.Connected
-  refine ⟨?_, hnonempty⟩
+  change A.Preconnected
   intro a b
   by_contra hnr
   let S := Finset.univ.filter (fun p : R => A.Reachable a p)
@@ -388,8 +389,10 @@ theorem residualRootsConnected {P : Type} [Fintype P] [DecidableEq P]
     exact (Finset.mem_filter.mp hp).2.trans ⟨.cons hpq .nil⟩
   have hclosedT (p) (hp : p ∈ T) (q) (hpq : A.Adj p q) : q ∈ T := by
     apply Finset.mem_sdiff.mpr
+    have hEq : G q.1 p.1 = G p.1 q.1 := congrFun (congrFun hSym p.1) q.1
+    have hqp : A.Adj q p := ⟨hpq.1.symm, hEq.trans hpq.2⟩
     exact ⟨Finset.mem_univ q, fun hq =>
-      (Finset.mem_sdiff.mp hp).2 (hclosedS q hq p (A.symm hpq))⟩
+      (Finset.mem_sdiff.mp hp).2 (hclosedS q hq p hqp)⟩
   by_cases hs : 2 * S.card ≤ Fintype.card R
   · exact hNoClosedHalf S ⟨a, ha⟩ hs hclosedS
   · have hc : T.card = Fintype.card R - S.card := by

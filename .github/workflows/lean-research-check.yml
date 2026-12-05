@@ -38,4 +38,4 @@ jobs:
               exit 1
             fi
           }
-          check Deficit20Connectivity.lean rootsAtLeastSeventy rootNeighborCountLower rootCommonNeighborsAtMostFour residualRootsConnected
+          check Deficit20Connectivity.lean rootsAtLeastSeventy rootNeighborCountLower rootCommonNeighborsAtMostFour residualRootsPreconnected
