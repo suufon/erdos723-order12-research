@@ -272,4 +272,4 @@ if (require.main === module) {
   console.log(JSON.stringify(auditOneRankShortGeometry()));
 }
 
-module.exports = {auditNet};
+module.exports = {auditNet, covers, rowBasis};

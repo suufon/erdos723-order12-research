@@ -299,7 +299,7 @@ function fieldTriangle(q) {
   return {L, M, B};
 }
 
-function verifyConfiguration(n, {L, M, B}, mobileIds) {
+function projectiveLines(n, {L, M, B}, mobileIds) {
   const labels = Array.from({length: n}, (_, i) => i);
   const size = n * n;
   const vertices = Array.from({length: 3}, (_, d) => size + 3 * n + d);
@@ -316,6 +316,12 @@ function verifyConfiguration(n, {L, M, B}, mobileIds) {
       lines.push([vertices[d], exterior(d, k), ...points.filter(p => coords(p)[d] === k)]);
     }
   }
+  return lines;
+}
+
+function verifyConfiguration(n, chart, mobileIds) {
+  const lines = projectiveLines(n, chart, mobileIds);
+  const size = n * n;
   const count = size + 3 * n + 3;
   assert.equal(lines.length, (mobileIds?.length ?? size) + 3 * (n + 1));
   const degrees = Array(count).fill(0);
@@ -562,4 +568,4 @@ else if (command === 'complete') console.log({q, completedNet: completeTriangleN
 else throw new Error('Usage: node triangle-sat.cjs controls|control ORDER|stats ORDER|row-cases ORDER|dimacs ORDER FILE|verify ORDER FILE');
 }
 
-module.exports = {checkAffineClasses, fieldTriangle, triangleNet, verifyDimacsAssignment, writeDimacs};
+module.exports = {checkAffineClasses, fieldTriangle, projectiveLines, selectMobile, triangleNet, verifyDimacsAssignment, writeDimacs};
