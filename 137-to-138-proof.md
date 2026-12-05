@@ -140,6 +140,19 @@ Therefore $D=1$ for all three values of $M$. Write $M=4\ell$ with $\ell$ prime. 
 
 Lean 4.33.1 checks the finite residues, the common sign, the passage to integral or half-integral coordinates and the extraction of a new block from an integral column. [Reflection lemmas](lean/Deficit20Reflection.lean) · [Coordinate and extension lemmas](lean/Deficit20Coordinates.lean)
 
+## Lean reuse of the classification
+
+The Lean adapter in [experiments/reuse-deficit19-ade.cjs](experiments/reuse-deficit19-ade.cjs) reads the pinned 138-line proof and keeps its reusable declarations. It checks the real coordinate frame at 137 lines, including squared distinguished-vector norm 20 and frame dimension 20. For the ADE step it supplies the new rank bound of 12 directly and uses only five neighbors to rule out duplicate two-coordinate supports. The resulting model has at most 21 active coordinates. [Classification in the Lean check log](https://github.com/suufon/erdos723-order12-research/actions/runs/47520515217)
+
+The following invocation uses the upstream proof file from commit `1c0dc481caf15fcb6713e694ecd98154685bf387`.
+
+~~~text
+node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean lean/Deficit20RootBound.lean Deficit20ADECheck.lean
+~~~
+
+Check the generated file with Lean 4.33.1 in a Mathlib v4.33.1 environment. The adapter checks the source file hash before applying any changes.
+
+
 ## Independent computational checks
 
 From the repository's experiments directory, run:
