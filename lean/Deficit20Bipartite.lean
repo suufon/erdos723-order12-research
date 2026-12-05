@@ -119,9 +119,10 @@ theorem bipartitePeakEdgeBound {A B : Type} [Fintype A] [Fintype B]
   have hh := sum_le_sum (s := (univ : Finset B)) (fun y _ => hp y)
   rw [sum_add_distrib, sum_add_distrib, hIf, hIf, ← sumBipartiteDegrees edge] at hh
   simp only [sum_const, card_univ, nsmul_eq_mul] at hh
-  rw [Nat.mul_add, Nat.mul_comm d (Fintype.card A), Nat.mul_comm d K,
-    Nat.mul_comm (Fintype.card B) (Fintype.card A)] at hh
-  omega
+  calc
+    _ = (∑ v, bipartiteRowDegree edge v) + d * (d + Fintype.card A) := by ring
+    _ ≤ Fintype.card B * Fintype.card A + d * K := hh
+    _ = _ := by ring
 
 theorem existsBipartitePeakRow {A B : Type} [Fintype A] [Fintype B] [Nonempty A]
     (edge : A → B → Prop) [DecidableRel edge] :
