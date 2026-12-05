@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lean-equal-gram-${{ github.sha }}
+  group: lean-normalized-axes-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   lean:
@@ -20,22 +20,27 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           git clone --depth 1 --branch v4.33.1 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
-      - name: Check ambient isometry from equal Gram data
+      - name: Check the 20-axis normalized realization
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/mathlib"
           lake exe cache get
           lake env lean --version
-          check() {
-            local source="$1"
-            shift
-            local copy="$RUNNER_TEMP/${source##*/}"
-            cp "$GITHUB_WORKSPACE/lean/$source" "$copy"
-            printf '\n#print axioms Order12.Deficit20.%s\n' "$@" >> "$copy"
-            lake env lean "$copy" | tee "$copy.log" || return 1
-            if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
-              exit 1
-            fi
-          }
-          check Deficit20IsometryExtension.lean existsExtendingIsometry isometryEquivOfEqualGram
+          copy="$RUNNER_TEMP/Deficit20BridgeCheck.lean"
+          sed '/^namespace Order12.Deficit19Roots/,$d' "$GITHUB_WORKSPACE/ci/fixtures/Deficit20ADECheck.lean" > "$copy"
+          sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/Deficit20Incidence.lean" >> "$copy"
+          sed '/^private theorem walkOfSimpleGraphWalk/,$d' "$GITHUB_WORKSPACE/lean/Deficit20BlocksToCoordinates.lean" >> "$copy"
+          printf '\nend Order12.Deficit20\n' >> "$copy"
+          for file in Deficit20IsometryExtension.lean Deficit20NormalizedAxes.lean; do
+            printf '\n' >> "$copy"
+            sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/$file" >> "$copy"
+          done
+          printf '\n#print axioms Order12.Deficit20.isometryEquivOfEqualGram\n#print axioms Order12.Deficit20.normalizedAxesOfModel137\n' >> "$copy"
+          lake env lean "$copy" | tee "$copy.log"
+          for declaration in isometryEquivOfEqualGram normalizedAxesOfModel137; do
+            grep -Fq "Order12.Deficit20.$declaration' depends on axioms:" "$copy.log"
+          done
+          if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
+            exit 1
+          fi
