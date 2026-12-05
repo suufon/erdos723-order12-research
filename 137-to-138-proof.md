@@ -53,6 +53,8 @@ contradicting $N\le40$. If $s\ge35$, then
 \]
 contradicting $3N\le260-4s$. Therefore the root graph is connected. [Lean connectivity proof](lean/Deficit20Connectivity.lean)
 
+The Lean development derives the minimum root count, minimum root degree, common-neighbor bound, and graph preconnectedness directly from the residual matrix identities and the degree conditions of this section. [Passing Lean check](https://github.com/suufon/erdos723-order12-research/actions/runs/47521230452)
+
 
 **Half-integral exclusion.** This will be used whenever there are $m$ orthonormal coordinates $e_i$ with $e_i\cdot v=1$, all roots have their full norm in those coordinates, and every point has either integral values in all those coordinates or values in $\mathbb Z+\tfrac12$ in all of them. The set $H$ of the latter points is disjoint from $R$, and $|H|m\le4(13m-2|R|)$ by the frame identity. Every old block contains an even number of $H$ points by summing a coordinate on that block. If the minimum deficiency of $H$ is $j$, its pencil therefore gives $|H|\ge14-j$, while $4j\ge m$ and $|H|\le\sum_{i\ge j} n_i$, where $n_i$ is the count of deficiency-$i$ points. Distinct root supports give $2|R|\le m(m-1)$, hence $m\ge13$ and $j\ge4$. If $j\ge5$, the contribution of $H$ to the excess is at least $(14-j)j(j-2)>120$ for each $5\le j\le8$. Thus $j=4$, $m\le16$, and $|H|\ge10$. Each point of $H$ contributes at least 4 to the difference between the excess and the deficiency mass off $R$, because $d_p(d_p-2)-d_p=d_p(d_p-3)\ge4$ there. All other terms in this difference are nonnegative. The mass off $R$ is at most $120-40=80$, so $2|R|\ge180$. Now $10m\le4(13m-180)$ forces $m\ge18$, a contradiction. [Lean bounds and half-integral exclusion](lean/Deficit20Profiles.lean)
 
