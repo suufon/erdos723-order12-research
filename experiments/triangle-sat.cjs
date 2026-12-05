@@ -47,13 +47,40 @@ function checkFirstRowCases(n) {
   return {n, classes, orbitSizes};
 }
 
-function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exactPairs}) {
+function selectMobile(n, removed = 0, rectangle = false) {
+  const size = n * n;
+  assert(Number.isInteger(removed) && 0 <= removed && removed < size);
+  let shape = null;
+  if (rectangle) {
+    for (let rows = 1; rows <= n && rows * rows <= removed; rows++) {
+      const cols = removed / rows;
+      if (Number.isInteger(cols) && cols <= n) shape = [rows, cols];
+    }
+    assert(shape, 'the number removed must factor into two positive sides at most n');
+  }
+  const ids = [];
+  const index = Array(size).fill(-1);
+  for (let p = 0; p < size; p++) {
+    const deleted = shape
+      ? Math.floor(p / n) >= n - shape[0] && p % n >= n - shape[1]
+      : p >= size - removed;
+    if (deleted) continue;
+    index[p] = ids.length;
+    ids.push(p);
+  }
+  return {ids, index, shape};
+}
+
+function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exactPairs, rectangle}) {
   assert(Number.isInteger(n) && n >= 2);
   const labels = Array.from({length: n}, (_, i) => i);
   const cells = labels.flatMap(r => labels.map(c => [r, c]));
   const size = cells.length;
-  const kept = size - removed;
-  assert(kept > 0 && (!removed || bothSquares));
+  const selection = selectMobile(n, removed, rectangle);
+  const mobile = selection.ids.map(p => cells[p]);
+  const kept = mobile.length;
+  assert(!removed || bothSquares);
+  let pointExactGroups = 0;
   let variables = 0;
   const clauses = {latin: 0, grid: 0, symbol: 0, intersection: 0, symmetry: 0};
   const variable = (kind, ...coordinates) => {
@@ -78,8 +105,8 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
   }
 
   const L = cells.map((_, p) => labels.map(k => variable('L', p, k)));
-  const M = bothSquares ? cells.slice(0, kept).map((_, q) => labels.map(k => variable('M', q, k))) : null;
-  const B = cells.map(([r, c], p) => cells.slice(0, kept).map(([u, v], q) =>
+  const M = bothSquares ? mobile.map((_, q) => labels.map(k => variable('M', q, k))) : null;
+  const B = cells.map(([r, c], p) => mobile.map(([u, v], q) =>
     r === u || c === v ? 0 : variable('B', p, q)));
   const cell = (r, c) => r * n + c;
 
@@ -88,7 +115,8 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
     for (const i of labels) {
       for (const k of labels) {
         for (const group of [labels.map(j => cell(i, j)), labels.map(j => cell(j, i))]) {
-          const choices = group.filter(p => p < square.length).map(p => square[p][k]);
+          const positions = square === M ? group.map(p => selection.index[p]) : group;
+          const choices = positions.filter(p => p >= 0).map(p => square[p][k]);
           if (choices.length === n) exactlyOne('latin', choices);
           else atMostOne('latin', choices);
         }
@@ -97,7 +125,7 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
   }
 
   for (let q = 0; q < kept; q++) {
-    const [u, v] = cells[q];
+    const [u, v] = mobile[q];
     for (const i of labels) {
       if (i !== u) {
         exactlyOne('grid', labels.filter(j => j !== v).map(j => B[cell(i, j)][q]));
@@ -107,24 +135,26 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
       }
     }
   }
+  function constrainPointGroup(p, positions) {
+    const choices = positions.map(k => selection.index[k])
+      .filter(q => q >= 0).map(q => B[p][q]);
+    if (choices.length === n - 1) {
+      pointExactGroups++;
+      exactlyOne('grid', choices);
+    } else {
+      atMostOne('grid', choices);
+    }
+  }
   for (let p = 0; p < size; p++) {
     const [r, c] = cells[p];
     for (const i of labels) {
-      if (i !== r) {
-        const choices = labels.filter(j => j !== c && cell(i, j) < kept).map(j => B[p][cell(i, j)]);
-        if (choices.length === n - 1) exactlyOne('grid', choices);
-        else atMostOne('grid', choices);
-      }
-      if (i !== c) {
-        const choices = labels.filter(j => j !== r && cell(j, i) < kept).map(j => B[p][cell(j, i)]);
-        if (choices.length === n - 1) exactlyOne('grid', choices);
-        else atMostOne('grid', choices);
-      }
+      if (i !== r) constrainPointGroup(p, labels.filter(j => j !== c).map(j => cell(i, j)));
+      if (i !== c) constrainPointGroup(p, labels.filter(j => j !== r).map(j => cell(j, i)));
     }
   }
 
   for (let q = 0; q < kept; q++) {
-    const [u, v] = cells[q];
+    const [u, v] = mobile[q];
     for (const k of labels) {
       const occupied = M ? [M[q][k]] : [];
       for (const r of labels) {
@@ -142,9 +172,9 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
   }
 
   for (let q = 0; q < kept; q++) {
-    const [u, v] = cells[q];
+    const [u, v] = mobile[q];
     for (let other = q + 1; other < kept; other++) {
-      const [otherU, otherV] = cells[other];
+      const [otherU, otherV] = mobile[other];
       if (u === otherU || v === otherV) continue;
       const intersections = [];
       if (M) {
@@ -190,7 +220,8 @@ function triangleFormula(n, emit, {bothSquares, canonicalRow, removed = 0, exact
     }
     clause('symmetry', choices);
   }
-  return {n, variables, clauses, total: Object.values(clauses).reduce((a, b) => a + b, 0)};
+  return {n, kept, rectangle: selection.shape, pointExactGroups, variables, clauses,
+    total: Object.values(clauses).reduce((a, b) => a + b, 0)};
 }
 
 function projectiveCoordinates(q) {
@@ -240,17 +271,16 @@ function fieldTriangle(q) {
   return {L, M, B};
 }
 
-function verifyPlane(n, {L, M, B}) {
+function verifyConfiguration(n, {L, M, B}, mobileIds) {
   const labels = Array.from({length: n}, (_, i) => i);
   const size = n * n;
   const vertices = Array.from({length: 3}, (_, d) => size + 3 * n + d);
   const exterior = (d, t) => size + n * d + t;
   const coords = p => [Math.floor(p / n), p % n, L[p]];
-  const misses = q => [Math.floor(q / n), q % n, M[q]];
   const points = Array.from({length: size}, (_, p) => p);
-  const lines = points.map(q => [
-    ...points.filter(p => B[p][q]),
-    ...misses(q).map((t, d) => exterior(d, t)),
+  const lines = (mobileIds ?? points).map((p, q) => [
+    ...points.filter(r => B[r][q]),
+    exterior(0, Math.floor(p / n)), exterior(1, p % n), exterior(2, M[q]),
   ]);
   for (let d = 0; d < 3; d++) {
     lines.push([...vertices.filter((_, i) => i !== d), ...labels.map(t => exterior(d, t))]);
@@ -259,11 +289,16 @@ function verifyPlane(n, {L, M, B}) {
     }
   }
   const count = size + 3 * n + 3;
-  assert.equal(lines.length, count);
+  assert.equal(lines.length, (mobileIds?.length ?? size) + 3 * (n + 1));
+  const degrees = Array(count).fill(0);
   const joins = new Uint8Array(count * count);
   for (const line of lines) {
     assert.equal(line.length, n + 2);
     assert.equal(new Set(line).size, n + 2);
+    for (const point of line) {
+      assert(Number.isInteger(point) && 0 <= point && point < count);
+      degrees[point]++;
+    }
     for (let i = 0; i < line.length; i++) {
       for (let j = i + 1; j < line.length; j++) {
         const a = Math.min(line[i], line[j]);
@@ -275,43 +310,11 @@ function verifyPlane(n, {L, M, B}) {
       }
     }
   }
-  for (let a = 0; a < count; a++) {
-    for (let b = a + 1; b < count; b++) assert.equal(joins[a * count + b], 1);
-  }
+  const chooseTwo = k => k * (k - 1) / 2;
+  const intersectingPairs = degrees.reduce((sum, degree) => sum + chooseTwo(degree), 0);
+  assert.equal(intersectingPairs, chooseTwo(lines.length), 'two lines are disjoint');
+  return {lines: lines.length, maxDeficit: n + 2 - Math.min(...degrees)};
 }
-
-function verifyPartial(n, {L, M, B}, kept) {
-  const labels = Array.from({length: n}, (_, i) => i);
-  const size = n * n;
-  const cell = (r, c) => n * r + c;
-  const coords = p => [Math.floor(p / n), p % n, L[p]];
-  for (const i of labels) {
-    assert.equal(new Set(labels.map(j => L[cell(i, j)])).size, n);
-    assert.equal(new Set(labels.map(j => L[cell(j, i)])).size, n);
-  }
-  const blocks = Array.from({length: kept}, (_, q) => {
-    const points = Array.from({length: size}, (_, p) => p).filter(p => B[p][q]);
-    assert.equal(points.length, n - 1);
-    const indices = points.map(coords);
-    const misses = [Math.floor(q / n), q % n, M[q]];
-    for (let d = 0; d < 3; d++) {
-      const used = new Set(indices.map(coordinate => coordinate[d]));
-      assert.equal(used.size, n - 1);
-      assert.deepEqual(labels.filter(k => !used.has(k)), [misses[d]]);
-    }
-    return {points: new Set(points), misses};
-  });
-  for (let q = 0; q < kept; q++) {
-    for (let other = q + 1; other < kept; other++) {
-      const a = blocks[q];
-      const b = blocks[other];
-      const common = [...a.points].filter(p => b.points.has(p)).length;
-      const equal = a.misses.filter((k, d) => k === b.misses[d]).length;
-      assert.equal(common + equal, 1);
-    }
-  }
-}
-
 
 function checkAffineClasses(order, classes) {
   const size = order ** 2;
@@ -402,23 +405,27 @@ function completeTriangleNet(n, chart) {
 function fieldControl(q, options) {
   const n = q - 1;
   const chart = fieldTriangle(q);
-  verifyPlane(n, chart);
+  verifyConfiguration(n, chart);
   const {L, M, B} = chart;
+  const {ids} = selectMobile(n, options.removed, options.rectangle);
+  const checked = verifyConfiguration(n, {
+    L, M: ids.map(p => M[p]), B: B.map(row => ids.map(p => row[p])),
+  }, ids);
   const assignment = [false];
-  return triangleFormula(n, {
+  const stats = triangleFormula(n, {
     variable(id, kind, [a, b, c]) {
       let value;
       switch (kind) {
         case 'L': value = L[a] === b; break;
-        case 'M': value = M[a] === b; break;
-        case 'B': value = B[a][b]; break;
-        case 'E': value = M[a] === M[b]; break;
+        case 'M': value = M[ids[a]] === b; break;
+        case 'B': value = B[a][ids[b]]; break;
+        case 'E': value = M[ids[a]] === M[ids[b]]; break;
         case 'X':
           value = B.slice(b * n, (b + 1) * n).some((row, j) =>
-            row[a] && L[b * n + j] === c);
+            row[ids[a]] && L[b * n + j] === c);
           break;
         case 'I':
-          value = B.slice(c * n, (c + 1) * n).some(row => row[a] && row[b]);
+          value = B.slice(c * n, (c + 1) * n).some(row => row[ids[a]] && row[ids[b]]);
           break;
         default: throw new Error('Unrecognized variable kind ' + kind);
       }
@@ -429,6 +436,7 @@ function fieldControl(q, options) {
         'field witness violates clause ' + literals.join(' '));
     },
   }, options);
+  return {...stats, checked};
 }
 
 function writeDimacs(n, path, options) {
@@ -491,11 +499,13 @@ function verifyDimacsAssignment(n, path, options, inspectChart) {
       chart.M[q] = missing[0];
     }
   }
-  if (options.removed) verifyPartial(n, chart, size - options.removed);
-  else verifyPlane(n, chart);
-  if (options.removed === 2 * n && n >= 4) console.log({completedNet: completeTriangleNet(n, chart)});
+  const {ids} = selectMobile(n, options.removed, options.rectangle);
+  const checked = verifyConfiguration(n, chart, ids);
+  if (options.removed === 2 * n && n >= 4 && !options.rectangle) {
+    console.log({completedNet: completeTriangleNet(n, chart)});
+  }
   inspectChart?.(chart);
-  return stats;
+  return {...stats, checked};
 }
 
 if (require.main === module) {
@@ -508,13 +518,16 @@ const options = {
   canonicalRow: optionNames.includes('row'),
   removed: partial ? Number(partial.slice(7)) : 0,
   exactPairs: Boolean(partial) && optionNames.includes('exact'),
+  rectangle: optionNames.includes('rectangle'),
 };
 if (command === 'dimacs') console.log(writeDimacs(q - 1, path, options));
 else if (command === 'verify') console.log(verifyDimacsAssignment(q - 1, path, options));
+else if (command === 'stats') console.log(triangleFormula(q - 1, {}, options));
+else if (command === 'control') console.log(fieldControl(q, options));
 else if (command === 'controls') for (const order of [3, 5, 7, 11]) console.log(fieldControl(order, options));
 else if (command === 'row-cases') console.log(checkFirstRowCases(q - 1));
 else if (command === 'complete') console.log({q, completedNet: completeTriangleNet(q - 1, fieldTriangle(q))});
-else throw new Error('Usage: node triangle-sat.cjs controls|row-cases ORDER|dimacs ORDER FILE|verify ORDER FILE');
+else throw new Error('Usage: node triangle-sat.cjs controls|control ORDER|stats ORDER|row-cases ORDER|dimacs ORDER FILE|verify ORDER FILE');
 }
 
 module.exports = {checkAffineClasses, fieldTriangle, triangleNet, verifyDimacsAssignment, writeDimacs};

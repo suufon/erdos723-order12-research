@@ -49,3 +49,21 @@ node adjacent-pencils.cjs verify 7 7 free reproduced-7.sol
 [缺额 20 的补全检验](deficit20-extension.md)记录了从 137 条线出发的度数、连通性和二分坐标分析。
 
 [137 条线的完整补全推导](137-to-138-proof.md)给出了数学证明和有限验算，Lean 形式化仍待完成。
+
+## 三点线束与 137 线搜索
+
+在假定存在的 12 阶射影平面中，保留三个不共线点的全部 36 条线。三条边之外有 121 个点，可按经过其中两个顶点的线束编号为 11×11 方格。其余 121 条线各在三条边上交一个非顶点。前两个交点给每条线一个唯一的方格编号。
+
+先固定一条额外直线为 `(0,0)`，再删去右下角 4×5 个编号对应的线，留下 137 条线。每个存在的完整平面都能这样处理，所以该精确模型的不可满足证书会排除完整平面。模型的可满足证书可直接重建为 137 条线，并用 [137→138 补全](137-to-138-proof.md) 和后续补全得到完整平面。证书校验器检查每条线的点数以及所有线对的交点数。
+
+矩形删法保留 1,430 组逐点的「恰选一条」行列约束，顺序删末尾 20 条保留 1,010 组。满模型共有 2,420 组。一个有至少两条删线的编号行或列损失 110 组，恰有一条删线则损失 100 组。放置 20 个删线编号至少占用合计 9 个编号行列，9 个时只能填满 4×5 矩形或其转置，损失 990 组。占用至少 10 个时至少损失 1,000 组，因此矩形保留的此类约束最多。每个点的缺额至多为 5。
+
+以下命令在 `experiments` 目录运行。5 阶对照从 SAT 输出重建了 25 条线，7 阶与 11 阶的已知有限域平面分别给出 51 条线和 113 条线的对照。12 阶矩形模型有 65,352 个变量、1,378,213 个子句。一次 Z3 15 秒求解返回超时，尚无判定。
+
+```text
+node triangle-sat.cjs control 7 - partial6 exact rectangle
+node triangle-sat.cjs control 11 - partial20 exact rectangle
+node triangle-sat.cjs stats 12 - partial20 exact
+node triangle-sat.cjs stats 12 - partial20 exact rectangle
+node triangle-sat.cjs dimacs 12 order12-rectangle.cnf partial20 exact rectangle
+```
