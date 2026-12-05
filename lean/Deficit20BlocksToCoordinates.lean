@@ -12,7 +12,7 @@ private theorem columnDefect_eq_defic {P L : Type} [Fintype L] [DecidableEq P]
     (B : L → Finset P) (p : P) :
     columnDefect (incidenceMatrix B) p = defic B p := by
   change 13 - (∑ l, (if p ∈ B l then (1 : ℤ) else 0) * 1) = 13 - _
-  simp [defic, deg]
+  simp [deg]
 
 private theorem incidenceDot_eq_residual {P L : Type} [Fintype P] [Fintype L]
     [DecidableEq P] [DecidableEq L]
@@ -33,7 +33,7 @@ private theorem incidenceDot_eq_residual {P L : Type} [Fintype P] [Fintype L]
   change _ = (((12 : Matrix P P ℤ) p q + 1 -
     ((incidenceMatrix B)ᵀ * incidenceMatrix B) p q : ℤ) : ℝ)
   rw [hpair]
-  by_cases he : p = q <;> simp [he, Matrix.ofNat_apply] <;> ring
+  by_cases he : p = q <;> simp [he, Matrix.ofNat_apply]
 
 private theorem walkOfSimpleGraphWalk {R : Type} {A : SimpleGraph R} {p q : R}
     (w : A.Walk p q) : ∃ k, Walk A.Adj k p q := by
@@ -108,13 +108,14 @@ theorem extendAtPencilOrClassify137 {P L : Type} [Fintype P] [Fintype L]
   let u : R → P → ℝ := fun p => uVec B p.1
   have hDot (p q : R) : dot (u p) (u q) = (G p.1 q.1 : ℝ) :=
     incidenceDot_eq_residual B hp hsize hmeet p.1 q.1
+  have hRoot (p : R) : d p.1 = 2 := p.2
   have hNorm (p : R) : dot (u p) (u p) = 2 := by
-    rw [hDot, hDiag, p.2] <;> norm_num
+    rw [hDot, hDiag, hRoot p] <;> norm_num
   have hOffReal (p q : R) (hne : p ≠ q) : dot (u p) (u q) = 0 ∨ dot (u p) (u q) = 1 := by
     rw [hDot]
     rcases hOff p.1 q.1 (fun e => hne (Subtype.ext e)) with h | h <;> simp [h]
   have hCommon (p : R) : dot (vVec B) (u p) = 2 := by
-    rw [dot_comm, show u p = uVec B p.1 from rfl, dot_uVec_vVec B hp hsize hmeet, ← hd, p.2] <;> norm_num
+    rw [dot_comm, show u p = uVec B p.1 from rfl, dot_uVec_vVec B hp hsize hmeet, ← hd, hRoot p] <;> norm_num
   have hAdj (p q : R) : A.Adj p q ↔ p ≠ q ∧ dot (u p) (u q) = 1 := by
     rw [hDot]
     change (p ≠ q ∧ G p.1 q.1 = 1) ↔ p ≠ q ∧ (G p.1 q.1 : ℝ) = 1
@@ -130,7 +131,8 @@ theorem extendAtPencilOrClassify137 {P L : Type} [Fintype P] [Fintype L]
   have hDegree (p : R) : 5 ≤ (univ.filter (A.Adj p)).card := by
     have h := rootNeighborCountLower G d hSym hDiag hOff hDef hRow hWeight p.2
     rw [← mapRootNeighbors G d hSym, card_map] at h
-    omega
+    change 5 ≤ (univ.filter ((residualRootGraph G d hSym).Adj p)).card
+    exact le_trans (by decide : 5 ≤ 12) h
   have hComm (p q : R) (hne : p ≠ q) (hn : ¬ A.Adj p q) :
       (univ.filter (A.Adj p) ∩ univ.filter (A.Adj q)).card ≤ 4 := by
     have h0 : G p.1 q.1 = 0 := by
