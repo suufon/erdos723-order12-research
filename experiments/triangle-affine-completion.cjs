@@ -171,7 +171,7 @@ function completeFromTriangle(q, p, chart, ids) {
     return {...result, ...completeFromNet(q, classes, pencil, number.get(origin))};
   }
   if (deficits.length >= 5) {
-    const {completed, ...cover} = pairCover(q, classes, {pencil});
+    const {completed, ...cover} = pairCover(q, classes, {pencil, prime: p});
     return {...result, ...cover, method: 'pair-cover'};
   }
   if (basis.rank < cap) return {...result, status: 'rank-below-cap'};

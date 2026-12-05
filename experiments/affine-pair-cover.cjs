@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {checkAffineClasses} = require('./triangle-sat.cjs');
+const {orthogonalBasis, rankOneDirections, rowBasis} = require('./affine-ternary-completion.cjs');
 
 const range = n => Array.from({length: n}, (_, i) => i);
 
@@ -37,7 +38,7 @@ function pencilConstraints(classes, pencil, pointCount, byConstraint) {
     // Every different direction must meet each retained line once.
     if (columns.includes(-1) || classes.some((lines, d) => d !== direction &&
       lines.some(line => !line.some(point => points.includes(point))))) return null;
-    return columns;
+    return {columns, direction};
   };
 }
 
@@ -75,13 +76,14 @@ function enumerate(q, classes, budget, pencil) {
     neighbors[b].add(a);
   }
   const residualPairs = byConstraint.length;
-  const columnsFor = pencil ? pencilConstraints(classes, pencil, size, byConstraint) : () => [];
+  const columnsFor = pencil ? pencilConstraints(classes, pencil, size, byConstraint) : () => ({columns: []});
   const lines = [];
   const path = [];
   let nodes = 0;
   function saveCandidate() {
-    const columns = columnsFor(path);
-    if (!columns) return;
+    const candidate = columnsFor(path);
+    if (!candidate) return;
+    const {columns, direction} = candidate;
     for (const [i, a] of path.entries()) for (const b of path.slice(i + 1)) {
       const edge = paired[edgeIndex(a, b)];
       assert(edge >= 0);
@@ -89,7 +91,7 @@ function enumerate(q, classes, budget, pencil) {
     }
     for (const column of columns) byConstraint[column].push(lines.length);
     const mask = columns.reduce((bits, column) => bits | (1n << BigInt(column)), 0n);
-    lines.push({points: path.slice(), mask});
+    lines.push({points: path.slice(), mask, direction});
   }
 
   function visit(pool) {
@@ -151,7 +153,52 @@ function resolveClasses(q, classes, selected) {
   return finished;
 }
 
-function pairCover(q, classes, {enumerationBudget = 2000000, searchBudget = 200000, pencil} = {}) {
+function codeFilter(q, p, classes, pencil, lines) {
+  const size = q * q;
+  const incidence = points => {
+    const row = Array(size).fill(0);
+    for (const point of points) row[point] = 1;
+    return row;
+  };
+  function* incidenceRows() {
+    for (const group of classes) for (const line of group) yield incidence(line);
+    for (const line of lines) yield incidence(line.points);
+  }
+  const candidateCode = rowBasis(incidenceRows(), p);
+  const stats = {candidateCodeRank: candidateCode.rank};
+  if (candidateCode.rank < q * (q + 1) / 2) return {stats, rejected: 'candidate rank too low'};
+
+  const forced = orthogonalBasis(size, p, candidateCode);
+  const nonzero = row => row.some(Boolean);
+  if (forced.some(vector => nonzero(candidateCode.reduce(vector)))) {
+    return {stats, rejected: 'candidate code omits its orthogonal complement'};
+  }
+  const rays = pencil.map(incidence);
+  const difference = (points, d) => incidence(points).map((x, i) => (x + p - rays[d][i]) % p);
+  const fixed = classes.flatMap((group, d) => group.map(line => difference(line, d)));
+  const known = rowBasis([...forced, ...fixed], p);
+  const gap = q * (q - 1) / 2 - known.rank;
+  stats.forcedDifferenceRank = known.rank;
+  if (gap < 0) return {stats, rejected: 'forced difference rank too high'};
+  if (gap > 1) return {stats};
+
+  const extensions = gap === 0 ? [[]]
+    : rankOneDirections(size, p, known, pencil, incidence).map(vector => [vector]);
+  const residues = lines.map(({points, direction}) => known.reduce(difference(points, direction)));
+  const eligible = extensions.map(vectors => {
+    const extension = rowBasis(vectors, p);
+    return Uint8Array.from(residues, residue => Number(!nonzero(extension.reduce(residue))));
+  });
+  stats.codeExtensions = extensions.length;
+  return {stats, eligible};
+}
+
+function pairCover(q, classes, {enumerationBudget = 2000000, searchBudget = 200000, pencil, prime} = {}) {
+  if (prime !== undefined) {
+    assert(pencil && Number.isInteger(prime) && prime > 2 && prime % 2 && q % prime === 0 &&
+      q % (prime * prime) !== 0 && range(Math.floor(Math.sqrt(prime)) + 1).slice(2)
+        .every(d => prime % d !== 0), 'code pruning needs an odd prime dividing the order once');
+  }
   const {byConstraint, lines, nodes, enumerated, residualPairs} =
     enumerate(q, classes, enumerationBudget, pencil);
   const stats = {residualPairs, candidates: lines.length, enumerationNodes: nodes};
@@ -161,34 +208,43 @@ function pairCover(q, classes, {enumerationBudget = 2000000, searchBudget = 2000
     return {...stats, searchNodes: 0, status: 'excluded-by-completion'};
   }
 
-  const full = (1n << BigInt(byConstraint.length)) - 1n;
+  const code = prime === undefined ? {stats: {}} : codeFilter(q, prime, classes, pencil, lines);
+  Object.assign(stats, code.stats);
+  if (code.rejected) return {...stats, status: 'excluded-by-code', reason: code.rejected};
+  const firstColumn = code.eligible ? residualPairs : 0;
+  const pairColumns = (1n << BigInt(firstColumn)) - 1n;
+  const full = ((1n << BigInt(byConstraint.length)) - 1n) ^ pairColumns;
   const constraintBits = byConstraint.map((_, column) => 1n << BigInt(column));
+  const masks = lines.map(line => line.mask & full);
   const selected = [];
   let searchNodes = 0;
-  function solve(used) {
+  function solve(used, allowed) {
     if (++searchNodes > searchBudget) return undefined;
     if (used === full) return selected.slice();
     let best;
-    for (const [i, choices] of byConstraint.entries()) {
+    for (let i = firstColumn; i < byConstraint.length; i++) {
       if (used & constraintBits[i]) continue;
-      const available = choices.filter(j => !(used & lines[j].mask));
+      const available = byConstraint[i].filter(j => (!allowed || allowed[j]) && !(used & masks[j]));
       if (!available.length) return null;
       if (!best || available.length < best.length) best = available;
       if (best.length === 1) break;
     }
     for (const index of best) {
       selected.push(lines[index].points);
-      const result = solve(used | lines[index].mask);
+      const result = solve(used | masks[index], allowed);
       selected.pop();
       if (result !== null) return result;
     }
     return null;
   }
-  const answer = solve(0n);
-  if (!answer) return {...stats, searchNodes,
-    status: answer === undefined ? 'search-budget' : 'excluded-by-completion'};
-  const completed = resolveClasses(q, classes, answer);
-  return {...stats, searchNodes, status: 'completed', addedLines: answer.length, completed};
+  for (const allowed of code.eligible ?? [null]) {
+    const answer = solve(0n, allowed);
+    if (answer === undefined) return {...stats, searchNodes, status: 'search-budget'};
+    if (!answer) continue;
+    const completed = resolveClasses(q, classes, answer);
+    return {...stats, searchNodes, status: 'completed', addedLines: answer.length, completed};
+  }
+  return {...stats, searchNodes, status: 'excluded-by-completion'};
 }
 
 function writePairCoverDimacs(q, classes, path, enumerationBudget = 2000000, pencil) {
@@ -212,10 +268,10 @@ function writePairCoverDimacs(q, classes, path, enumerationBudget = 2000000, pen
 if (require.main === module) {
   const [, , input, cnf] = process.argv;
   assert(input, 'usage: node affine-pair-cover.cjs INPUT.json [OUTPUT.cnf]');
-  const {order, classes, pencil} = JSON.parse(fs.readFileSync(input, 'utf8'));
+  const {order, classes, pencil, prime} = JSON.parse(fs.readFileSync(input, 'utf8'));
   assert(Number.isInteger(order) && order > 1);
   const result = cnf ? writePairCoverDimacs(order, classes, cnf, undefined, pencil)
-    : pairCover(order, classes, {pencil});
+    : pairCover(order, classes, {pencil, prime});
   console.log(JSON.stringify(result));
 }
 

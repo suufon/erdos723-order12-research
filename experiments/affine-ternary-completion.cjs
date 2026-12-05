@@ -26,6 +26,7 @@ function rowBasis(vectors, p) {
     const inverse = range(p).find(x => x * row[pivot] % p === 1);
     assert(inverse);
     basis.push({pivot, values: row.map(x => x * inverse % p)});
+    if (basis.length === row.length) break;
   }
   return {rank: basis.length, reduce, basis};
 }
@@ -102,20 +103,24 @@ function clique(candidates, size, adjacent) {
   return null;
 }
 
-function rankOneDirections(pointCount, p, differenceBasis, pencil, incidence) {
-  const gauge = differenceBasis.basis.map(({pivot}) => incidence([pivot]));
-  const equations = [...differenceBasis.basis.map(({values}) => values),
-    ...pencil.map(incidence), ...gauge];
-  const {basis} = rowBasis(equations, p);
+function orthogonalBasis(pointCount, p, {basis}) {
   const pivotSet = new Set(basis.map(({pivot}) => pivot));
-  const nullspace = range(pointCount).filter(i => !pivotSet.has(i)).map(i => {
-    const vector = incidence([i]);
+  return range(pointCount).filter(i => !pivotSet.has(i)).map(i => {
+    const vector = Array(pointCount).fill(0);
+    vector[i] = 1;
     for (let j = basis.length - 1; j >= 0; j--) {
       const {pivot, values} = basis[j];
       vector[pivot] = mod(-dot(vector, values, p), p);
     }
     return vector;
   });
+}
+
+function rankOneDirections(pointCount, p, differenceBasis, pencil, incidence) {
+  const gauge = differenceBasis.basis.map(({pivot}) => incidence([pivot]));
+  const equations = [...differenceBasis.basis.map(({values}) => values),
+    ...pencil.map(incidence), ...gauge];
+  const nullspace = orthogonalBasis(pointCount, p, rowBasis(equations, p));
   assert.equal(nullspace.length, 2);
   const [a, b] = nullspace;
   const lines = [b, ...range(p).map(t => a.map((x, i) => mod(x + t * b[i], p)))];
@@ -273,4 +278,4 @@ if (require.main === module) {
   console.log(JSON.stringify(auditOneRankShortGeometry()));
 }
 
-module.exports = {auditNet, classesFromLabels, covers, rowBasis, transversals};
+module.exports = {auditNet, classesFromLabels, covers, orthogonalBasis, rankOneDirections, rowBasis, transversals};

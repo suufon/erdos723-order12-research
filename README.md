@@ -50,6 +50,8 @@ node adjacent-pencils.cjs verify 7 7 free reproduced-7.sol
 
 [137 条线的完整补全推导](137-to-138-proof.md)给出了数学证明和有限验算，Lean 形式化仍待完成。
 
+部分引理已用 Lean 4.33.1 核验，包括 [137→138 的反射算术](lean/Deficit20Reflection.lean)、[三元码补全引理](lean/Order12Completion.lean)和[计数与重排算术](lean/Order12Arithmetic.lean)。
+
 ## 三点线束与 137 线搜索
 
 在假定存在的 12 阶射影平面中，保留三个不共线点的全部 36 条线。三条边之外有 121 个点，可按经过其中两个顶点的线束编号为 11×11 方格。其余 121 条线各在三条边上交一个非顶点。前两个交点给每条线一个唯一的方格编号。

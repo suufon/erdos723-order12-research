@@ -96,6 +96,8 @@ The first inequality follows by taking the absolute values of the two side sums 
 
 Therefore $D=1$ for all three values of $M$. Write $M=4\ell$ with $\ell$ prime. The congruences for each pair of points imply that $\epsilon_p\equiv T_p\pmod\ell$ for all $p$ after at most a single global sign change of $\epsilon$. If some $T_{p_0}$ is nonzero modulo $\ell$, choose the sign at that point and cancel in the congruences with $p_0$. Otherwise all $\epsilon_p$ are already zero modulo $\ell$. Realize that sign change, if needed, by the orthogonal reflection across $t^\perp$. It fixes all roots and $\mathbf1_{20}$. The congruences of squares modulo 4 also give $\epsilon_p\equiv T_p\pmod2$. Thus the shift $(\epsilon_p-T_p)/M$ in the reflected coordinates is integral or half-integral. Since every entry of $t$ is odd, each point again has all coordinates integral or all half-integral. Apply §2 and then §1. This completes the proof.
 
+The finite residue tests and the common sign are also checked in Lean 4.33.1. [Lean reflection lemmas](lean/Deficit20Reflection.lean)
+
 ## Replaying the finite checks
 
 From the repository's experiments directory, run:
