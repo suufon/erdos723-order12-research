@@ -1,0 +1,9 @@
+{
+  "name": "erdos723-order12-experiments",
+  "private": true,
+  "description": "Reproducers for conditional obstructions and order-12 plane searches",
+  "dependencies": {
+    "highs": "1.16.0",
+    "z3-solver": "4.15.4"
+  }
+}
