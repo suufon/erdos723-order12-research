@@ -150,10 +150,12 @@ The theorem `extendAtPencilOrClassify137` takes the original block assumptions. 
 
 Lean also verifies the extraction of a block from an integral axis, the exclusion of uniformly half-integral points, and the entire odd-cycle branch. The theorem `extends137OfBipartiteCase` reduces the extension theorem under its original hypotheses to completing the connected bipartite coordinate models on at most 20 coordinates. An exactly 21-coordinate model would force an integer square to equal 21. The odd-cycle module adapts helpers from the upstream proof under [Apache-2.0](lean/LICENSE.deficit19-upstream.txt). [Passing integrated Lean check](https://github.com/suufon/erdos723-order12-research/actions/runs/47524060791)
 
+The bipartite model can be padded to 20 axes while preserving the root vectors and assigning inner product 1 to each axis against the distinguished vector. The Lean theorem also gives the coordinate sum for every point and the exact inner product for every pair of points. [Normalized frame Lean check](https://github.com/suufon/erdos723-order12-research/actions/runs/47525157212)
+
 The following invocation uses the upstream proof file from commit `1c0dc481caf15fcb6713e694ecd98154685bf387`.
 
 ~~~text
-node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean lean/Deficit20RootBound.lean Deficit20ADECheck.lean lean/Deficit20Incidence.lean lean/Deficit20Connectivity.lean lean/Deficit20BlocksToCoordinates.lean lean/Deficit20Profiles.lean lean/Deficit20Coordinates.lean lean/Deficit20FrameCompletion.lean lean/Deficit20OddCompletion.lean lean/Deficit20BipartiteReduction.lean
+node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean lean/Deficit20RootBound.lean Deficit20ADECheck.lean lean/Deficit20Incidence.lean lean/Deficit20Connectivity.lean lean/Deficit20BlocksToCoordinates.lean lean/Deficit20Profiles.lean lean/Deficit20Coordinates.lean lean/Deficit20FrameCompletion.lean lean/Deficit20OddCompletion.lean lean/Deficit20BipartiteReduction.lean lean/Deficit20IsometryExtension.lean lean/Deficit20NormalizedAxes.lean
 ~~~
 
 Check the generated file with Lean 4.33.1 in a Mathlib v4.33.1 environment. The adapter checks the source file hash before applying any changes.
