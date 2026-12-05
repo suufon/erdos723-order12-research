@@ -148,10 +148,12 @@ The Lean adapter in [experiments/reuse-deficit19-ade.cjs](experiments/reuse-defi
 
 The theorem `extendAtPencilOrClassify137` takes the original block assumptions. It either constructs an extending block at a degree-12 point or produces the connected unsigned-edge model directly from the blocks. In the latter case it also carries the lower bound of 70 roots. [Declarations verified by Lean](https://github.com/suufon/erdos723-order12-research/actions/runs/47522377064)
 
+Lean also verifies the extraction of a block from an integral axis, the exclusion of uniformly half-integral points, and the entire odd-cycle branch. The theorem `extends137OfBipartiteCase` reduces the extension theorem under its original hypotheses to completing the connected bipartite coordinate models. The odd-cycle module adapts helpers from the upstream proof under [Apache-2.0](lean/LICENSE.deficit19-upstream.txt). [Passing integrated Lean check](https://github.com/suufon/erdos723-order12-research/actions/runs/47523254701)
+
 The following invocation uses the upstream proof file from commit `1c0dc481caf15fcb6713e694ecd98154685bf387`.
 
 ~~~text
-node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean lean/Deficit20RootBound.lean Deficit20ADECheck.lean lean/Deficit20Incidence.lean lean/Deficit20Connectivity.lean lean/Deficit20BlocksToCoordinates.lean
+node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean lean/Deficit20RootBound.lean Deficit20ADECheck.lean lean/Deficit20Incidence.lean lean/Deficit20Connectivity.lean lean/Deficit20BlocksToCoordinates.lean lean/Deficit20Profiles.lean lean/Deficit20Coordinates.lean lean/Deficit20FrameCompletion.lean lean/Deficit20OddCompletion.lean
 ~~~
 
 Check the generated file with Lean 4.33.1 in a Mathlib v4.33.1 environment. The adapter checks the source file hash before applying any changes.
