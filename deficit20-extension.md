@@ -1,5 +1,7 @@
 # 从 137 条线出发的补全检验
 
+> 后续已得到 [137 条线补到 138 条的完整数学证明](137-to-138-proof.md)。本页保留此前的阶段记录。
+
 Left to Solve 已用 Lean 验证从 138 条线扩到 139 条线。本页检验能否把这一结论往前推到 137 条线，并区分已复现的有限检验和仍待处理的分支。原证明见 [Wiki 的归约路径](https://wiki.lefttosolve.com/api/frontier/Erdos723.erdos_723.variants.eq_12) 与 [已核验的 Lean 源码](https://github.com/lefttosolve2/open-math-agents/blob/1c0dc481caf15fcb6713e694ecd98154685bf387/proofs/Erdos723.erdos_723.variants.eq_12.R1.H1.R1.H1.R1.H1.R1.H2.lean)。
 
 ## 从部分平面得到的矩阵

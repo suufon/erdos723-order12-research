@@ -47,3 +47,5 @@ node adjacent-pencils.cjs verify 7 7 free reproduced-7.sol
 [跨商格复现实验](cross-cell-experiments.md)记录了五项穷举和一项三点块独立核验。
 
 [缺额 20 的补全检验](deficit20-extension.md)记录了从 137 条线出发的度数、连通性和二分坐标分析。
+
+[137 条线的完整补全推导](137-to-138-proof.md)给出了数学证明和有限验算，Lean 形式化仍待完成。
