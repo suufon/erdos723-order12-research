@@ -51,12 +51,11 @@ function shortenedCoset(q, p, points, pencil, differenceBasis, representative) {
   return {dimension: free.length, lines};
 }
 
-function completeThreeDirections(q, classes, pencil, origin = 0) {
-  assert(q > 4);
+function completeFromNet(q, classes, pencil, origin = 0) {
   const size = q * q;
   const missing = range(q + 1).filter(d => classes[d].length < q);
-  assert.equal(missing.length, 3);
-  const reject = reason => ({status: 'excluded-by-completion', method: 'three-directions', reason});
+  assert(missing.length > 0 && q > (missing.length - 1) ** 2);
+  const reject = reason => ({status: 'excluded-by-completion', method: 'uncovered-pairs', reason});
   const original = checkAffineClasses(q, classes.filter(lines => lines.length === q));
   const neighbors = original.map((used, a) =>
     new Set(range(size).filter(b => a !== b && !used.has(b))));
@@ -120,7 +119,7 @@ function completeThreeDirections(q, classes, pencil, origin = 0) {
   }
   const completed = classes.map((lines, d) => lines.length === q ? lines : reconstructed[d]);
   assert(checkAffineClasses(q, completed).every(pairs => pairs.size === size - 1));
-  return {status: 'completed', method: 'three-directions', unique: true, checkedPairs,
+  return {status: 'completed', method: 'uncovered-pairs', unique: true, checkedPairs,
     transverseLines: missing.reduce((sum, d) => sum + reconstructed[d].length, 0)};
 }
 
@@ -167,8 +166,8 @@ function completeFromTriangle(q, p, chart, ids) {
   if (basis.rank > cap || (deficits.length <= 3 || smallDeletion) && basis.rank < minimum) {
     return {...result, status: 'excluded-by-rank'};
   }
-  if (q > 4 && deficits.length === 3) {
-    return {...result, ...completeThreeDirections(q, classes, pencil, number.get(origin))};
+  if (deficits.length >= 3 && q > (deficits.length - 1) ** 2) {
+    return {...result, ...completeFromNet(q, classes, pencil, number.get(origin))};
   }
   if (basis.rank < cap) return {...result, status: 'rank-below-cap'};
   const report = [];
@@ -220,4 +219,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = {completeThreeDirections};
+module.exports = {completeFromNet, completeThreeDirections: completeFromNet};
