@@ -400,3 +400,44 @@ theorem residualRootsPreconnected {P : Type} [Fintype P] [DecidableEq P]
     exact hNoClosedHalf T ⟨b, hb⟩ (by omega) hclosedT
 
 end Order12.Deficit20
+
+
+namespace Order12.Deficit20
+
+/-- For a point of defect j, its uncovered neighbors have total excess j(8-j). -/
+theorem uncoveredNeighborBudget137 {P : Type} [Fintype P] [DecidableEq P]
+    (G : Matrix P P ℤ) (d : P → ℤ)
+    (hDiag : ∀ p, G p p = d p)
+    (hRow : ∀ p, ∑ q, G p q = 13 * d p)
+    (hWeight : ∀ p, ∑ q, G p q * d q = 32 * d p) (p : P) :
+    (∑ q ∈ Finset.univ.erase p, G p q * (d q - 2)) = d p * (8 - d p) := by
+  have hAll : (∑ q, G p q * (d q - 2)) = 6 * d p := by
+    simp only [mul_sub, Finset.sum_sub_distrib, ← Finset.sum_mul, hRow p, hWeight p]
+    ring
+  have hSplit := Finset.add_sum_erase Finset.univ (fun q => G p q * (d q - 2))
+    (Finset.mem_univ p)
+  rw [hDiag p, hAll] at hSplit
+  nlinarith only [hSplit]
+
+theorem maxDefectEight {P : Type} [Fintype P] [DecidableEq P]
+    (G : Matrix P P ℤ) (d : P → ℤ) (hSym : Gᵀ = G)
+    (hDiag : ∀ p, G p p = d p)
+    (hOff : ∀ p q, p ≠ q → G p q = 0 ∨ G p q = 1)
+    (hDef : ∀ p, d p = 0 ∨ 2 ≤ d p)
+    (hRow : ∀ p, ∑ q, G p q = 13 * d p)
+    (hWeight : ∀ p, ∑ q, G p q * d q = 32 * d p) (p : P) :
+    d p ≤ 8 := by
+  have hn (q : P) : 0 ≤ G p q * (d q - 2) := by
+    rcases hDef q with hq | hq
+    · have hz := zeroDefectRow G d (residualNonnegative G d hDiag hOff hDef) hRow hq p
+      have hEq : G q p = G p q := congrFun (congrFun hSym p) q
+      rw [← hEq, hz, zero_mul]
+    · exact mul_nonneg (residualNonnegative G d hDiag hOff hDef p q) (by omega)
+  have hb : 0 ≤ ∑ q ∈ Finset.univ.erase p, G p q * (d q - 2) :=
+    Finset.sum_nonneg (fun q _ => hn q)
+  rw [uncoveredNeighborBudget137 G d hDiag hRow hWeight p] at hb
+  by_contra! h
+  exact not_le_of_gt (mul_neg_of_pos_of_neg (show 0 < d p by omega)
+    (show 8 - d p < 0 by omega)) hb
+
+end Order12.Deficit20
