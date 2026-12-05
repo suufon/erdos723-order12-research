@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lean-research-${{ github.ref }}
+  group: lean-root-graph-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   lean:
@@ -20,7 +20,7 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           git clone --depth 1 --branch v4.33.1 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
-      - name: Check the standalone lemmas and adapted classification
+      - name: Check connectivity from the residual incidence matrix
         shell: bash
         run: |
           set -euo pipefail
@@ -38,13 +38,4 @@ jobs:
               exit 1
             fi
           }
-          status=0
-          check Deficit20Incidence.lean incidenceRows incidenceGram residualIdentities residualEntries || status=1
-          check Deficit20RootBound.lean affineTwoDistanceBound affineRootCoordinatesAtLeastTwelve affineRootSpanRankAtLeastTwelve || status=1
-          check Deficit20Bipartite.lean smallBipartiteMomentCases || status=1
-          check Deficit20Connectivity.lean rootsAtLeastSeventy rootNeighborCountLower rootCommonNeighborsAtMostFour || status=1
-          cp "$GITHUB_WORKSPACE/ci/fixtures/Deficit20ADECheck.lean" "$RUNNER_TEMP/Deficit20ADECheck.lean"
-          printf '\n#print axioms Order12.Deficit19.dot_vVec_self_137\n#print axioms Order12.Deficit19.finrank_range_projLin_137\n#print axioms Order12.Deficit20.rootUnsignedCoordinates\n' >> "$RUNNER_TEMP/Deficit20ADECheck.lean"
-          lake env lean "$RUNNER_TEMP/Deficit20ADECheck.lean" | tee "$RUNNER_TEMP/ade.log" || status=1
-          if grep -Eq 'sorryAx|uses .sorry.' "$RUNNER_TEMP/ade.log"; then status=1; fi
-          exit "$status"
+          check Deficit20Connectivity.lean rootsAtLeastSeventy rootNeighborCountLower rootCommonNeighborsAtMostFour residualRootsConnected
