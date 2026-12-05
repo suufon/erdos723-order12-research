@@ -121,7 +121,8 @@ theorem integralCoordinatesOfFrame137 {P L V : Type} [Fintype P] [Fintype L] [Fi
           rw [Int.cast_sum]
           apply sum_congr rfl
           intro p hp
-          rw [val, dif_pos hp]
+          change coord p i₀ = ((if h : p ∈ (B l).erase p₀ then (hInt p h).choose else 0 : ℤ) : ℝ)
+          rw [dif_pos hp]
           exact (hInt p hp).choose_spec
         have hOne := hBlockSums l i₀
         rw [← add_sum_erase _ _ (hMember l hl), hk, hSum] at hOne
@@ -176,6 +177,6 @@ theorem integralCoordinatesOfFrame137 {P L V : Type} [Fintype P] [Fintype L] [Fi
   intro p i
   by_contra hNo
   have hH : p ∈ H := mem_filter.mpr ⟨mem_univ _, fun h => hNo (h i)⟩
-  simpa [hNone] using hH
+  simp [hNone] at hH
 
 end Order12.Deficit20
