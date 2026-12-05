@@ -57,17 +57,80 @@ theorem bipartiteSizeAfterPeakBound {a b e d : ℕ}
   have he9d : e ≤ 9 * d := hAverage.trans (Nat.mul_le_mul_right d ha9)
   have hd8 : 8 ≤ d := by omega
   have hab81 : a * b ≤ 81 := by
-    have hm : a * b ≤ a * (18 - a) := Nat.mul_le_mul_left a (by omega)
-    have heq : a * (18 - a) = 18 * a - a * a := by rw [Nat.mul_sub_left_distrib, Nat.mul_comm a 18]
-    rw [heq] at hm
-    have hs : a * a ≤ 18 * a := by simpa [Nat.mul_comm] using Nat.mul_le_mul_left a (show a ≤ 18 by omega)
-    have hf : 18 * a ≤ a * a + 81 := by nlinarith only [Nat.zero_le ((a : ℤ) - 9)^2]
-    omega
+    interval_cases a <;> omega
   have hsmall := hSmall (hCapacity.trans hab81)
   have hpeak := hPeak (hCapacity.trans hab81)
   rcases hsmall with rfl | rfl | rfl | rfl | rfl | rfl
   all_goals
     interval_cases a <;> interval_cases b <;> interval_cases d <;>
       norm_num [smallEndpointBound] at hpeak <;> omega
+
+end Order12.Deficit20
+
+
+open Finset
+
+namespace Order12.Deficit20
+
+def bipartiteRowDegree {A B : Type} [Fintype B]
+    (edge : A → B → Prop) [DecidableRel edge] (a : A) : ℕ :=
+  (univ.filter (edge a)).card
+
+def bipartiteColumnDegree {A B : Type} [Fintype A]
+    (edge : A → B → Prop) [DecidableRel edge] (b : B) : ℕ :=
+  (univ.filter (fun a => edge a b)).card
+
+theorem sumBipartiteDegrees {A B : Type} [Fintype A] [Fintype B]
+    (edge : A → B → Prop) [DecidableRel edge] :
+    (∑ a, bipartiteRowDegree edge a) = ∑ b, bipartiteColumnDegree edge b := by
+  have hr (a : A) : bipartiteRowDegree edge a = ∑ b, if edge a b then 1 else 0 := by
+    rw [bipartiteRowDegree, sum_boole, Nat.cast_id]
+  have hc (b : B) : bipartiteColumnDegree edge b = ∑ a, if edge a b then 1 else 0 := by
+    rw [bipartiteColumnDegree, sum_boole, Nat.cast_id]
+  simp_rw [hr, hc]
+  exact sum_comm
+
+/-- Bound the edge count by inspecting the neighbors of one vertex. On the
+other side they have degree at most the endpoint budget minus that vertex's
+degree. The remaining vertices use the trivial bound given by the part size. -/
+theorem bipartitePeakEdgeBound {A B : Type} [Fintype A] [Fintype B]
+    (edge : A → B → Prop) [DecidableRel edge] (x : A) (K : ℕ)
+    (hEnd : ∀ a b, edge a b → bipartiteRowDegree edge a + bipartiteColumnDegree edge b ≤ K) :
+    let a := Fintype.card A
+    let b := Fintype.card B
+    let d := bipartiteRowDegree edge x
+    let e := ∑ v, bipartiteRowDegree edge v
+    e + d * d + a * d ≤ K * d + a * b := by
+  let d := bipartiteRowDegree edge x
+  change (∑ v, bipartiteRowDegree edge v) + d * d + Fintype.card A * d ≤
+    K * d + Fintype.card A * Fintype.card B
+  have hp (y : B) : bipartiteColumnDegree edge y + (if edge x y then d + Fintype.card A else 0) ≤
+      Fintype.card A + (if edge x y then K else 0) := by
+    by_cases he : edge x y
+    · have hh := hEnd x y he
+      change d + bipartiteColumnDegree edge y ≤ K at hh
+      simp only [he, if_true]
+      omega
+    · simpa only [he, if_false, add_zero, bipartiteColumnDegree, card_univ] using
+        card_le_card (filter_subset (fun a => edge a y) univ)
+  have hIf (k : ℕ) : (∑ y : B, if edge x y then k else 0) = d * k := by
+    rw [← sum_filter]
+    simp [d, bipartiteRowDegree, nsmul_eq_mul]
+  have hh := sum_le_sum (s := (univ : Finset B)) (fun y _ => hp y)
+  rw [sum_add_distrib, sum_add_distrib, hIf, hIf, ← sumBipartiteDegrees edge] at hh
+  simp only [sum_const, card_univ, nsmul_eq_mul] at hh
+  rw [Nat.mul_add, Nat.mul_comm d (Fintype.card A), Nat.mul_comm d K,
+    Nat.mul_comm (Fintype.card B) (Fintype.card A)] at hh
+  omega
+
+theorem existsBipartitePeakRow {A B : Type} [Fintype A] [Fintype B] [Nonempty A]
+    (edge : A → B → Prop) [DecidableRel edge] :
+    ∃ x : A, (∑ v, bipartiteRowDegree edge v) ≤ Fintype.card A * bipartiteRowDegree edge x := by
+  obtain ⟨x, _, hMax⟩ := exists_max_image (univ : Finset A) (bipartiteRowDegree edge) univ_nonempty
+  refine ⟨x, ?_⟩
+  calc
+    (∑ v, bipartiteRowDegree edge v) ≤ ∑ _v : A, bipartiteRowDegree edge x :=
+      sum_le_sum (fun v hv => hMax v hv)
+    _ = _ := by simp [sum_const, nsmul_eq_mul]
 
 end Order12.Deficit20
