@@ -45,3 +45,5 @@ node adjacent-pencils.cjs verify 7 7 free reproduced-7.sol
 [Left to Solve 题目页](https://lefttosolve.com/p/Erdos723.erdos_723.variants.eq_12)记录了推导与搜索范围。重点笔记为 **1409234、1409272**（A₄ 排除、列平移界）、**1407585**（点对计数和提升证书）、**1403450、1404979**（补全方法）、**1400234、1400237**（三元码最终支撑证书）。
 
 [跨商格复现实验](cross-cell-experiments.md)记录了五项穷举和一项三点块独立核验。
+
+[缺额 20 的补全检验](deficit20-extension.md)记录了从 137 条线出发的度数、连通性和二分坐标分析。
