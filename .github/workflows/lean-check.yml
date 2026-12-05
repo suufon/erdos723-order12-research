@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lean-bipartite-peak-${{ github.sha }}
+  group: lean-bipartite-defects-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   lean:
@@ -20,22 +20,27 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           git clone --depth 1 --branch v4.33.1 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
-      - name: Check the peak-degree counting and arithmetic
+      - name: Check coordinate degrees and root budgets
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/mathlib"
           lake exe cache get
           lake env lean --version
-          check() {
-            local source="$1"
-            shift
-            local copy="$RUNNER_TEMP/${source##*/}"
-            cp "$GITHUB_WORKSPACE/lean/$source" "$copy"
-            printf '\n#print axioms Order12.Deficit20.%s\n' "$@" >> "$copy"
-            lake env lean "$copy" | tee "$copy.log" || return 1
-            if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
-              exit 1
-            fi
-          }
-          check Deficit20Bipartite.lean bipartiteSizeAfterPeakBound bipartitePeakEdgeBound existsBipartitePeakRow
+          copy="$RUNNER_TEMP/Deficit20BridgeCheck.lean"
+          sed '/^namespace Order12.Deficit19Roots/,$d' "$GITHUB_WORKSPACE/ci/fixtures/Deficit20ADECheck.lean" > "$copy"
+          sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/Deficit20Incidence.lean" >> "$copy"
+          sed '/^private theorem walkOfSimpleGraphWalk/,$d' "$GITHUB_WORKSPACE/lean/Deficit20BlocksToCoordinates.lean" >> "$copy"
+          printf '\nend Order12.Deficit20\n' >> "$copy"
+          for file in Deficit20Connectivity.lean Deficit20BipartiteDefects.lean; do
+            printf '\n' >> "$copy"
+            sed '/^import Mathlib$/d' "$GITHUB_WORKSPACE/lean/$file" >> "$copy"
+          done
+          printf '\n#print axioms Order12.Deficit20.defectProfileEquations\n#print axioms Order12.Deficit20.rootNeighborCountUpper\n#print axioms Order12.Deficit20.modelCoordinateDegreeLeThirteen\n' >> "$copy"
+          lake env lean "$copy" | tee "$copy.log"
+          for declaration in defectProfileEquations rootNeighborCountUpper modelCoordinateDegreeLeThirteen; do
+            grep -Fq "Order12.Deficit20.$declaration' depends on axioms:" "$copy.log"
+          done
+          if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
+            exit 1
+          fi
