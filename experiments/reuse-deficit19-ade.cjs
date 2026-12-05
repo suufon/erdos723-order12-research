@@ -63,9 +63,9 @@ function adaptClassification(source) {
   return replaceOnce(roots, oldProof, proof);
 }
 
-const [, , original, rootBound, output] = process.argv;
+const [, , original, rootBound, output, ...fragments] = process.argv;
 assert(original && rootBound && output,
-  'usage: node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean ROOT_BOUND.lean OUTPUT.lean');
+  'usage: node experiments/reuse-deficit19-ade.cjs UPSTREAM.lean ROOT_BOUND.lean OUTPUT.lean [LEAN_FRAGMENT ...]');
 const upstream = fs.readFileSync(original, 'utf8').replace(/\r\n/g, '\n');
 assert.equal(createHash('sha256').update(upstream).digest('hex'), upstreamHash,
   'the adapter expects the accepted upstream revision');
@@ -124,4 +124,7 @@ theorem rootUnsignedCoordinates {R P : Type} [Fintype R] [Fintype P]
 end Order12.Deficit20
 `;
 source.push(wrapper);
+for (const fragment of fragments) {
+  source.push(fs.readFileSync(fragment, 'utf8').replace(/^import Mathlib\r?\n/, ''));
+}
 fs.writeFileSync(output, source.join('\n\n') + '\n');
