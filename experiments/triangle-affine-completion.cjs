@@ -51,6 +51,79 @@ function shortenedCoset(q, p, points, pencil, differenceBasis, representative) {
   return {dimension: free.length, lines};
 }
 
+function completeThreeDirections(q, classes, pencil, origin = 0) {
+  assert(q > 4);
+  const size = q * q;
+  const missing = range(q + 1).filter(d => classes[d].length < q);
+  assert.equal(missing.length, 3);
+  const reject = reason => ({status: 'excluded-by-completion', method: 'three-directions', reason});
+  const original = checkAffineClasses(q, classes.filter(lines => lines.length === q));
+  const neighbors = original.map((used, a) =>
+    new Set(range(size).filter(b => a !== b && !used.has(b))));
+  const reconstructed = range(q + 1).map(() => []);
+  const touched = range(size).map(() => new Set());
+  const key = line => line.slice().sort((a, b) => a - b).join(',');
+  const transversals = [];
+  let checkedPairs = 0;
+  for (let x = 0; x < size; x++) {
+    for (const y of neighbors[x]) {
+      if (y <= x || touched[x].has(y)) continue;
+      checkedPairs++;
+      const common = [...neighbors[x]].filter(z => neighbors[y].has(z));
+      let first;
+      let multiple = false;
+      function choose(path, pool) {
+        if (path.length === q) {
+          if (first) multiple = true;
+          else first = path;
+          return;
+        }
+        for (let i = 0; i <= pool.length - (q - path.length) && !multiple; i++) {
+          const z = pool[i];
+          choose([...path, z], pool.slice(i + 1).filter(w => neighbors[z].has(w)));
+        }
+      }
+      choose([x, y], common);
+      if (!first || multiple) return reject('an uncovered pair lacks a unique transversal');
+
+      for (const a of first) for (const b of first) {
+        if (a === b) continue;
+        if (touched[a].has(b)) return reject('transversals reuse an uncovered pair');
+        touched[a].add(b);
+      }
+      transversals.push(first);
+    }
+  }
+  if (!pencil) {
+    const rays = transversals.filter(line => line.includes(origin));
+    if (rays.length !== missing.length) return reject('incorrect number of new lines through origin');
+    pencil = [];
+    missing.forEach((d, i) => { pencil[d] = rays[i]; });
+  }
+  const pencilKeys = pencil.map(key);
+  for (const line of transversals) {
+    const direction = line.includes(origin)
+      ? missing.filter(d => key(line) === pencilKeys[d])
+      : missing.filter(d => line.every(point => !pencil[d].includes(point)));
+    if (direction.length !== 1) return reject('transversal conflicts with the fixed pencil');
+    reconstructed[direction[0]].push(line);
+  }
+  for (const d of missing) {
+    const lines = reconstructed[d];
+    if (lines.length !== q || new Set(lines.flat()).size !== size) {
+      return reject('reconstructed direction does not partition the points');
+    }
+    const keys = new Set(lines.map(key));
+    if (!classes[d].every(line => keys.has(key(line)))) {
+      return reject('reconstruction omits a retained line');
+    }
+  }
+  const completed = classes.map((lines, d) => lines.length === q ? lines : reconstructed[d]);
+  assert(checkAffineClasses(q, completed).every(pairs => pairs.size === size - 1));
+  return {status: 'completed', method: 'three-directions', unique: true, checkedPairs,
+    transverseLines: missing.reduce((sum, d) => sum + reconstructed[d].length, 0)};
+}
+
 function completeFromTriangle(q, p, chart, ids) {
   assert(q % p === 0 && q % (p * p) !== 0 && p % 2);
   const n = q - 1;
@@ -86,13 +159,18 @@ function completeFromTriangle(q, p, chart, ids) {
   const basis = rowBasis(differences, p);
   const cap = q * (q - 1) / 2;
   const result = {q, givenLines: projective.length, differenceRank: basis.rank, cap};
-  if (basis.rank < cap) {
-    const omittedDirections = classes.filter(lines => lines.length < q).length;
-    const mustSaturate = q === 12 && p === 3 &&
-      q * q + q + 1 - projective.length <= 20 && omittedDirections <= 5;
-    return {...result, status: mustSaturate ? 'excluded-by-rank' : 'rank-below-cap'};
+  const deficits = classes.filter(lines => lines.length < q).map(lines => q - lines.length);
+  const smallDeletion = q === 12 && p === 3 &&
+    q * q + q + 1 - projective.length <= 20 && deficits.length <= 5;
+  const oneRankGap = deficits.length === 3 && deficits.every(d => d >= q - q / p);
+  const minimum = smallDeletion || deficits.length < 3 ? cap : cap - Number(oneRankGap);
+  if (basis.rank > cap || (deficits.length <= 3 || smallDeletion) && basis.rank < minimum) {
+    return {...result, status: 'excluded-by-rank'};
   }
-  if (basis.rank > cap) return {...result, status: 'excluded-by-rank'};
+  if (q > 4 && deficits.length === 3) {
+    return {...result, ...completeThreeDirections(q, classes, pencil, number.get(origin))};
+  }
+  if (basis.rank < cap) return {...result, status: 'rank-below-cap'};
   const report = [];
   let unique = true;
   let undecided = false;
@@ -121,15 +199,17 @@ function completeFromTriangle(q, p, chart, ids) {
 }
 
 if (require.main === module) {
-  const [, , order, prime, deficit, solution, rowCase] = process.argv;
+  const [, , order, prime, deficit, ...flags] = process.argv;
+  const rowDeficits = flags.find(flag => flag.startsWith('omit='))?.slice(5).split('-').map(Number);
+  const [solution, rowCase] = flags.filter(flag => !flag.startsWith('omit='));
   const q = Number(order);
   const p = Number(prime);
   const removed = Number(deficit);
   assert(Number.isInteger(q) && Number.isInteger(p) && Number.isInteger(removed));
-  const options = {removed, rectangle: true, bothSquares: true, exactPairs: true,
+  const options = {removed, rectangle: !rowDeficits, rowDeficits, bothSquares: true, exactPairs: true,
     longestRow: Boolean(rowCase), rowCase};
-  const ids = selectMobile(q - 1, removed, true).ids;
-  if (solution) {
+  const ids = selectMobile(q - 1, removed, options.rectangle, rowDeficits).ids;
+  if (solution && solution !== '-') {
     verifyDimacsAssignment(q - 1, solution, options, chart =>
       console.log(JSON.stringify(completeFromTriangle(q, p, chart, ids))));
   } else {
@@ -139,3 +219,5 @@ if (require.main === module) {
     console.log(JSON.stringify(completeFromTriangle(q, p, chart, ids)));
   }
 }
+
+module.exports = {completeThreeDirections};

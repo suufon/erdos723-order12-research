@@ -66,10 +66,16 @@ function checkFirstRowCases(n, options) {
     selected: options.rowCase !== undefined ? selectedRowCases(n, options).map(rowCaseName) : undefined};
 }
 
-function selectMobile(n, removed = 0, rectangle = false) {
+function selectMobile(n, removed = 0, rectangle = false, rowDeficits) {
   const size = n * n;
   assert(Number.isInteger(removed) && 0 <= removed && removed < size);
   let shape = null;
+  if (rowDeficits) {
+    assert(!rectangle, 'choose either explicit row deficits or a rectangle');
+    assert(rowDeficits.length < n);
+    assert(rowDeficits.every(d => Number.isInteger(d) && d >= 1 && d <= n));
+    assert.equal(rowDeficits.reduce((sum, d) => sum + d, 0), removed);
+  }
   if (rectangle) {
     for (let rows = 1; rows <= n && rows * rows <= removed; rows++) {
       const cols = removed / rows;
@@ -80,9 +86,11 @@ function selectMobile(n, removed = 0, rectangle = false) {
   const ids = [];
   const index = Array(size).fill(-1);
   for (let p = 0; p < size; p++) {
-    const deleted = shape
-      ? Math.floor(p / n) >= n - shape[0] && p % n >= n - shape[1]
-      : p >= size - removed;
+    const row = Math.floor(p / n);
+    const column = p % n;
+    const deleted = rowDeficits
+      ? column >= n - (rowDeficits[row - (n - rowDeficits.length)] ?? 0)
+      : shape ? row >= n - shape[0] && column >= n - shape[1] : p >= size - removed;
     if (deleted) continue;
     index[p] = ids.length;
     ids.push(p);
@@ -91,12 +99,12 @@ function selectMobile(n, removed = 0, rectangle = false) {
 }
 
 function triangleFormula(n, emit, options) {
-  const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle} = options;
+  const {bothSquares, canonicalRow, longestRow, rowCase, removed = 0, exactPairs, rectangle, rowDeficits} = options;
   assert(Number.isInteger(n) && n >= 2);
   const labels = Array.from({length: n}, (_, i) => i);
   const cells = labels.flatMap(r => labels.map(c => [r, c]));
   const size = cells.length;
-  const selection = selectMobile(n, removed, rectangle);
+  const selection = selectMobile(n, removed, rectangle, rowDeficits);
   const mobile = selection.ids.map(p => cells[p]);
   const kept = mobile.length;
   assert(!removed || bothSquares);
@@ -248,7 +256,7 @@ function triangleFormula(n, emit, options) {
       clause('symmetry', choices);
     }
   }
-  return {n, kept, rectangle: selection.shape, pointExactGroups, rowCases, variables, clauses,
+  return {n, kept, rectangle: selection.shape, rowDeficits, pointExactGroups, rowCases, variables, clauses,
     total: Object.values(clauses).reduce((a, b) => a + b, 0)};
 }
 
@@ -441,7 +449,7 @@ function fieldControl(q, options) {
   const chart = fieldTriangle(q);
   verifyConfiguration(n, chart);
   const {L, M, B} = chart;
-  const {ids} = selectMobile(n, options.removed, options.rectangle);
+  const {ids} = selectMobile(n, options.removed, options.rectangle, options.rowDeficits);
   const checked = verifyConfiguration(n, {
     L, M: ids.map(p => M[p]), B: B.map(row => ids.map(p => row[p])),
   }, ids);
@@ -535,9 +543,9 @@ function verifyDimacsAssignment(n, path, options, inspectChart) {
       chart.M[q] = missing[0];
     }
   }
-  const {ids} = selectMobile(n, options.removed, options.rectangle);
+  const {ids} = selectMobile(n, options.removed, options.rectangle, options.rowDeficits);
   const checked = verifyConfiguration(n, chart, ids);
-  if (options.removed === 2 * n && n >= 4 && !options.rectangle) {
+  if (options.removed === 2 * n && n >= 4 && !options.rectangle && !options.rowDeficits) {
     console.log({completedNet: completeTriangleNet(n, chart)});
   }
   inspectChart?.(chart);
@@ -557,6 +565,7 @@ const options = {
   removed: partial ? Number(partial.slice(7)) : 0,
   exactPairs: Boolean(partial) && optionNames.includes('exact'),
   rectangle: optionNames.includes('rectangle'),
+  rowDeficits: optionNames.find(name => name?.startsWith('omit='))?.slice(5).split('-').map(Number),
 };
 if (command === 'dimacs') console.log(writeDimacs(q - 1, path, options));
 else if (command === 'verify') console.log(verifyDimacsAssignment(q - 1, path, options));
