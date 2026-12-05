@@ -31,20 +31,26 @@ In particular, if $e$ is a unit vector with $e\cdot v=1$ and $u_p\cdot e$ integr
 
 The first and second deficiency moments are $\sum d_p=13\delta$ and $\sum d_p(d_p-2)=\delta(\delta-14)$, since $Gd=(12+\delta)d$ and $G\mathbf1=13d$. A point of deficiency $j$ has $12j$ neighbors and the sum of $d_q-2$ over those neighbors is $j(\delta-12-j)$. It follows that $d_p\le8$. For a neighbor of deficiency $k\ge3$, its own neighbor budget also implies $k(8-k)\ge j-2$.
 
-Write $R$ for the set of deficiency-2 points, and give $R$ the uncovered-edge adjacency. Every point with $d_p\ge3$ has $d_p(d_p-2)\ge d_p$. Hence the deficiency mass off $R$ is at most 120, leaving $2|R|\ge260-120=140$. A root has 24 neighbors and excess budget 12. Each neighbor off $R$ uses at least one unit of that budget, giving root degree at least 12. The exact enumeration in [deficit20-profiles.cjs](experiments/deficit20-profiles.cjs) supplies the finer bounds used in the connectivity certificate.
+Write $R$ for the set of deficiency-2 points, and give $R$ the uncovered-edge adjacency. Every point with $d_p\ge3$ has $d_p(d_p-2)\ge d_p$. Hence the deficiency mass off $R$ is at most 120, leaving $2|R|\ge260-120=140$. A root has 24 neighbors and excess budget 12. Each neighbor off $R$ uses at least one unit of that budget, giving root degree at least 12.
 
-**Connectivity.** Distinct nonadjacent roots have four common neighbors and adjacent roots have twelve, from the off-diagonal entries of $G^2$. If the root graph disconnects, take a smallest component of size $s$ and put $t=|R|-s$. For minimum degree $k$, each component has size at least
-\[
-1+k+\left\lceil\frac{\max(0,k(k-13))}{4}\right\rceil.
-\]
-Indeed, for a vertex with degree at least $k$, each of its neighbors has at least $k-13$ further neighbors outside its closed neighborhood when this number is positive. Each outside vertex meets the original neighbor set in at most four vertices.
+**Connectivity.** Suppose the root graph is disconnected. Let $S$ be a smallest component, $s=|S|$, and let $H$ be the set of points of deficiency at least 3, with $N=|H|$. The minimum root degree gives $s\ge13$. The excess bound gives $N\le40$, since each point of $H$ contributes at least 3 to 120. Also $4s+3N\le260$, since $2s\le |R|$ and $2|R|+3N\le260$.
 
-For a point $h$ of higher deficiency let $a_h,b_h$ count its root neighbors in the two parts of the cut, and $w_h=d_h-2$. Then
+Let $x$ be the indicator vector of $S$ and set $y=(G-6I)x$. The vector $y$ is supported on $S\cup H$. Other roots have no uncovered edges to $S$, and the rows of deficiency-0 points vanish. Symmetry, $G\mathbf1=13d$, and $(G-6I)^2=36I+dd^{\mathsf T}$ give
 \[
-\sum_h a_hb_h=4st,\qquad
-\sum_h w_ha_h=12s,\qquad \sum_h w_hb_h=12t.
+\mathbf1^{\mathsf T}y=20s,\qquad y^{\mathsf T}y=36s+4s^2=4s(s+9).
 \]
-The first equation follows because none of the four common neighbors of a cross pair is a root. The last two follow by summing the excess-neighbor budget of a root. The scripts bound the left side of the first equation above by maximizing $a_hb_h-\lambda w_ha_h-\mu w_hb_h$ per deficiency class and then adding back the two moment terms. For 101 profiles the single-multiplier bound works at both endpoints of the interval for $s$, and hence throughout by concavity of the difference from $4st$. For the remaining seven, [deficit-cut-dual.cjs](experiments/deficit-cut-dual.cjs) checks all 190 possible cut sizes using integer multipliers after clearing denominators. All are excluded.
+Cauchy–Schwarz gives $100s\le(s+N)(s+9)$, or equivalently $s(91-s)\le N(s+9)$.
+
+If $13\le s\le35$, then
+\[
+s(91-s)-40(s+9)=(s-13)(35-s)+3s+95>0,
+\]
+contradicting $N\le40$. If $s\ge35$, then
+\[
+3s(91-s)-(260-4s)(s+9)=(s-35)(s+84)+600>0,
+\]
+contradicting $3N\le260-4s$. Therefore the root graph is connected. [Lean connectivity proof](lean/Deficit20Connectivity.lean)
+
 
 **Half-integral exclusion.** This will be used whenever there are $m$ orthonormal coordinates $e_i$ with $e_i\cdot v=1$, all roots have their full norm in those coordinates, and every point has either integral values in all those coordinates or values in $\mathbb Z+\tfrac12$ in all of them. The set $H$ of the latter points is disjoint from $R$, and $|H|m\le4(13m-2|R|)$ by the frame identity. Every old block contains an even number of $H$ points by summing a coordinate on that block. If the minimum deficiency of $H$ is $j$, its pencil therefore gives $|H|\ge14-j$, while $4j\ge m$ and $|H|\le\sum_{i\ge j} n_i$, where $n_i$ is the count of deficiency-$i$ points. Distinct root supports give $2|R|\le m(m-1)$, hence $m\ge13$ and $j\ge4$. If $j\ge5$, the contribution of $H$ to the excess is at least $(14-j)j(j-2)>120$ for each $5\le j\le8$. Thus $j=4$, $m\le16$, and $|H|\ge10$. Each point of $H$ contributes at least 4 to the difference between the excess and the deficiency mass off $R$, because $d_p(d_p-2)-d_p=d_p(d_p-3)\ge4$ there. All other terms in this difference are nonnegative. The mass off $R$ is at most $120-40=80$, so $2|R|\ge180$. Now $10m\le4(13m-180)$ forces $m\ge18$, a contradiction. [Lean bounds and half-integral exclusion](lean/Deficit20Profiles.lean)
 
@@ -107,4 +113,4 @@ From the repository's experiments directory, run:
     node deficit20-bipartite.cjs deficit-profiles-20.json
     node deficit20-reflection.cjs
 
-The first command covers the 44-profile control and all 108 profiles at deficit 20. The second checks the 190 additional cut sizes. The third verifies the exclusions at small bipartite coordinate counts and the list of remaining sizes used in §5.
+The first command generates the 44-profile control and all 108 local profiles at deficit 20. The second reproduces the earlier cut certificate as a computational cross-check of the direct connectivity proof. The third verifies the exclusions at small bipartite coordinate counts and the list of remaining sizes used in §5.
