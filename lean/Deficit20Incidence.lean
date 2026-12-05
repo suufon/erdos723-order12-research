@@ -89,7 +89,7 @@ theorem residualIdentities {P L : Type} [Fintype P] [Fintype L] [DecidableEq P] 
     ring
   have h12 {X : Type} [DecidableEq X] : (12 : Matrix X X ℤ) = (12 : ℤ) • 1 := by
     ext i j
-    by_cases hij : i = j <;> simp [Matrix.ofNat_apply, Matrix.one_apply, hij]
+    by_cases hij : i = j <;> simp [Matrix.ofNat_apply, hij]
   have hGB : G * Bᵀ = Matrix.vecMulVec d w := by
     change (12 + Matrix.vecMulVec u u - Bᵀ * B) * Bᵀ = _
     rw [Matrix.sub_mul, Matrix.add_mul, Matrix.mul_assoc Bᵀ B Bᵀ, hGram, Matrix.mul_add, Matrix.vecMulVec_mul,
@@ -97,15 +97,14 @@ theorem residualIdentities {P L : Type} [Fintype P] [Fintype L] [DecidableEq P] 
     rw [h12 (X := P), h12 (X := L), Matrix.smul_mul, Matrix.mul_smul, Matrix.one_mul,
       Matrix.mul_one]
     ext p l
-    simp [u, w, Matrix.vecMulVec_apply, smul_eq_mul]
-    ring
+    simp [u, w, Matrix.vecMulVec_apply]
   have hGG : G * G = 12 * G + Matrix.vecMulVec d d := by
     change G * (12 + Matrix.vecMulVec u u - Bᵀ * B) = _
     rw [Matrix.mul_sub, Matrix.mul_add, Matrix.mul_vecMulVec, hGu, ← Matrix.mul_assoc G Bᵀ B,
       hGB, Matrix.vecMulVec_mul, hRT, hD, Matrix.vecMulVec_sub]
     rw [h12 (X := P), Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_one, Matrix.one_mul]
     ext p q
-    simp [Matrix.vecMulVec_apply, smul_eq_mul]
+    simp [Matrix.vecMulVec_apply]
     ring
   have hGd : G *ᵥ d = (32 : ℤ) • d := by
     rw [hD, Matrix.mulVec_sub, Matrix.mulVec_smul, hGu]
@@ -144,5 +143,53 @@ theorem residualIdentities {P L : Type} [Fintype P] [Fintype L] [DecidableEq P] 
         rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hsq, hmass]
         norm_num
   exact ⟨hSym, hGG, hGu, hGB, hGd, hmass, hexcess⟩
+
+end Order12.Deficit20
+
+namespace Order12.Deficit20
+
+private theorem incidenceColumnPair {P L : Type} [Fintype L] [DecidableEq P]
+    (blocks : L → Finset P) (p q : P) :
+    ((incidenceMatrix blocks)ᵀ * incidenceMatrix blocks) p q =
+      ((Finset.univ.filter (fun l => p ∈ blocks l ∧ q ∈ blocks l)).card : ℤ) := by
+  change (∑ l, incidenceMatrix blocks l p * incidenceMatrix blocks l q) = _
+  calc
+    _ = ∑ l, if p ∈ blocks l ∧ q ∈ blocks l then (1 : ℤ) else 0 := by
+      apply Finset.sum_congr rfl
+      intro l _
+      by_cases hp : p ∈ blocks l <;> by_cases hq : q ∈ blocks l <;>
+        simp [incidenceMatrix, hp, hq]
+    _ = _ := Finset.sum_boole _ _
+
+theorem residualEntries {P L : Type} [Fintype L] [DecidableEq P]
+    (blocks : L → Finset P) (hmeet : ∀ l m, l ≠ m → (blocks l ∩ blocks m).card = 1) :
+    (∀ p, residualMatrix (incidenceMatrix blocks) p p = columnDefect (incidenceMatrix blocks) p) ∧
+    (∀ p q, p ≠ q → residualMatrix (incidenceMatrix blocks) p q = 0 ∨
+      residualMatrix (incidenceMatrix blocks) p q = 1) := by
+  classical
+  constructor
+  · intro p
+    have hd : columnDegree (incidenceMatrix blocks) p =
+        ((Finset.univ.filter fun l => p ∈ blocks l).card : ℤ) := by
+      change (∑ l, (if p ∈ blocks l then (1 : ℤ) else 0) * 1) = _
+      simp
+    simp [residualMatrix, columnDefect, Matrix.ofNat_apply, Matrix.vecMulVec_apply,
+      incidenceColumnPair, hd]
+  · intro p q hpq
+    let S := Finset.univ.filter (fun l => p ∈ blocks l ∧ q ∈ blocks l)
+    have hS : S.card ≤ 1 := by
+      apply Finset.card_le_one.mpr
+      intro l hl m hm
+      by_contra hne
+      have hp' : p ∈ blocks l ∩ blocks m :=
+        Finset.mem_inter.mpr ⟨(Finset.mem_filter.mp hl).2.1, (Finset.mem_filter.mp hm).2.1⟩
+      have hq' : q ∈ blocks l ∩ blocks m :=
+        Finset.mem_inter.mpr ⟨(Finset.mem_filter.mp hl).2.2, (Finset.mem_filter.mp hm).2.2⟩
+      exact hpq ((Finset.card_le_one.mp (le_of_eq (hmeet l m hne))) p hp' q hq')
+    have hG : residualMatrix (incidenceMatrix blocks) p q = 1 - (S.card : ℤ) := by
+      simp [residualMatrix, Matrix.ofNat_apply, Matrix.vecMulVec_apply, hpq,
+        incidenceColumnPair, S]
+    rw [hG]
+    omega
 
 end Order12.Deficit20

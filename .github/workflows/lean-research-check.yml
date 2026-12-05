@@ -33,10 +33,12 @@ jobs:
             local copy="$RUNNER_TEMP/${source##*/}"
             cp "$GITHUB_WORKSPACE/lean/$source" "$copy"
             printf '\n#print axioms Order12.Deficit20.%s\n' "$@" >> "$copy"
-            lake env lean "$copy" | tee "$copy.log"
+            lake env lean "$copy" | tee "$copy.log" || return 1
             if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
               exit 1
             fi
           }
-          check Deficit20Incidence.lean incidenceRows incidenceGram residualIdentities
-          check Deficit20RootBound.lean affineTwoDistanceBound affineRootCoordinatesAtLeastTwelve affineRootSpanRankAtLeastTwelve
+          status=0
+          check Deficit20Incidence.lean incidenceRows incidenceGram residualIdentities residualEntries || status=1
+          check Deficit20RootBound.lean affineTwoDistanceBound affineRootCoordinatesAtLeastTwelve affineRootSpanRankAtLeastTwelve || status=1
+          exit "$status"
