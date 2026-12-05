@@ -87,3 +87,28 @@ node triangle-sat.cjs dimacs 12 order12-row11.cnf partial20 exact rectangle long
 ```
 
 两次 12 阶 Z3 限时试跑分别固定首行类型 `11` 和 `2-3-3-3`，各运行 24 秒，均返回超时。两者仍待判定。
+
+投影表还有一个对偶解释。把 \(X^*\) 作为对偶平面的无穷远线，\(\ell^*,a^*,b^*\) 是该线上的三个方向。\(b\setminus\{X\}\) 的每个点 \(P\) 在对偶平面对应 \(b^*\) 方向的一条仿射线。该线把 \(\ell^*\) 方向的直线与 \(a^*\) 方向的直线按交点一一配对，这个配对正是 \(f_P\)。因此整张投影拉丁方来自三个仿射平行类。仓库已有的 \(A_4\) 排除也适用于这张投影表的所有同位表。
+
+### 生成并独立检查求解证书
+
+`triangle-dimacs-pysat.py` 用 Glucose 4 求解 DIMACS，输出满足赋值 `.sol` 或文本证明 `.proof`。指定 `--seconds` 或 `--conflicts` 达到预算时返回 `unknown`。`verify-rup.cjs` 从同一个 CNF 读取原始子句，用单位传播逐条复验 RUP 添加，直到空子句。验证时保留可删除的子句，这只会增加可用的已证子句。满足赋值由三角形脚本重新检查几何关联。
+
+以下命令在 `experiments` 目录运行，已用 Python 3.13 和 PySAT `1.9.dev25` 复现。把生成及求解命令中的分支编号和文件名换成 `2-2-2`、`4-2` 或 `6`，可以生成另外三个 7 阶分支。
+
+```text
+python -m pip install python-sat==1.9.dev25
+node triangle-sat.cjs dimacs 7 order7-row3-3.cnf dual longest rowcase=3-3
+python triangle-dimacs-pysat.py order7-row3-3.cnf order7-row3-3 --seconds 20
+node verify-rup.cjs order7-row3-3.cnf order7-row3-3.proof
+node triangle-sat.cjs verify 7 order7-row6.sol dual longest rowcase=6
+```
+
+| 7 阶首行类型 | 独立核验结果 |
+|---|---|
+| `2-2-2` | 12,525 条 RUP 添加导出空子句 |
+| `3-3` | 35,129 条 RUP 添加导出空子句 |
+| `4-2` | 14,145 条 RUP 添加导出空子句 |
+| `6` | 满足赋值重建出 57 条两两唯一相交的线 |
+
+12 阶的 `11` 和 `2-3-3-3` 分支在原生 Glucose 的 25 秒试跑中均返回 `unknown`，分别经历 552,175 次和 573,008 次冲突。
