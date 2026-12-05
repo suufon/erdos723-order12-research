@@ -112,3 +112,5 @@ node triangle-sat.cjs verify 7 order7-row6.sol dual longest rowcase=6
 | `6` | 满足赋值重建出 57 条两两唯一相交的线 |
 
 12 阶的 `11` 和 `2-3-3-3` 分支在原生 Glucose 的 25 秒试跑中均返回 `unknown`，分别经历 552,175 次和 573,008 次冲突。
+
+[三元码与仿射网补全](ternary-net-completion.md)给出了七类网的秩界、达到秩界时的陪集精确覆盖，以及固定方向图的枚举。

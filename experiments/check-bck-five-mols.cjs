@@ -24,10 +24,14 @@ const n = 12;
 const indices = Array.from({length: n}, (_, i) => i);
 const add = (a, b) => ((Math.floor(a / 6) + Math.floor(b / 6)) % 2) * 6 + (a + b) % 6;
 
-function examine(raw, index) {
+function buildSquares(raw) {
   const maps = raw.map(line => line.split(' ').map(([a, b]) => 6 * Number(a) + Number(b)));
   maps.forEach(map => assert.equal(new Set(map).size, n));
-  const squares = maps.map(map => indices.flatMap(r => indices.map(c => add(map[r], c))));
+  return maps.map(map => indices.flatMap(r => indices.map(c => add(map[r], c))));
+}
+
+function examine(raw, index) {
+  const squares = buildSquares(raw);
   for (const square of squares) for (const i of indices) {
     assert.equal(new Set(indices.map(k => square[n * i + k])).size, n);
     assert.equal(new Set(indices.map(k => square[n * k + i])).size, n);
@@ -93,6 +97,6 @@ function examine(raw, index) {
     firstTransversal: transversals[0], core: transversals.length ? null : findCore()}));
 }
 
-source.forEach(examine);
+if (require.main === module) source.forEach(examine);
 
-
+module.exports = {bckSquares: () => source.map(buildSquares)};
