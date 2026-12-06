@@ -2,6 +2,8 @@ import Mathlib
 
 open Finset
 
+set_option maxRecDepth 4096
+
 namespace Order12.NineClass
 
 abbrev Point := Fin 144
@@ -120,7 +122,8 @@ private theorem oldIntersection_card (N : Net) {x y : Point} (h : N.Uncovered x 
       obtain ⟨_, hi'⟩ := (mem_oldAt N x u ij.1).mp (mem_inter.mp hu).1
       obtain ⟨_, hj'⟩ := (mem_oldAt N y u ij.2).mp (mem_inter.mp hu).2
       exact N.orthogonal _ _ hij' (Prod.ext (hi'.trans hi.symm) (hj'.trans hj.symm))
-    · rintro rfl
+    · intro he
+      subst u
       exact mem_inter.mpr ⟨(mem_oldAt N x z ij.1).mpr ⟨hx,hi⟩,
         (mem_oldAt N y z ij.2).mpr ⟨hy,hj⟩⟩
   have hI : I.card = 72 := by decide
@@ -136,8 +139,9 @@ theorem common_card (N : Net) {x y : Point} (h : N.Uncovered x y) :
   have hx : x ∈ (univ : Finset Point) := mem_univ _
   have hy : y ∈ (univ.erase x : Finset Point) := mem_erase.mpr ⟨h.1.symm, mem_univ _⟩
   have hU : U.card = 142 := by
-    rw [U, card_erase_of_mem hy, card_erase_of_mem hx]
-    decide
+    change ((univ.erase x).erase y).card = 142
+    rw [card_erase_of_mem hy, card_erase_of_mem hx]
+    simp
   have hO : O.card = 126 := by
     have hh := card_union_add_card_inter (oldNeighbors N x) (oldNeighbors N y)
     change O.card + _ = _ at hh
@@ -175,6 +179,324 @@ theorem common_card (N : Net) {x y : Point} (h : N.Uncovered x y) :
       · intro i hi
         exact hn (mem_union_right _ ((mem_oldNeighbors N y z).mpr ⟨hzy, i, hi.symm⟩))
   rw [hEq, card_sdiff_of_subset hSub, hU, hO]
+
+
+/-- A candidate new line has twelve points, with no pair on an old line. -/
+def IsTransversal (N : Net) (L : Finset Point) : Prop :=
+  L.card = 12 ∧ ∀ x ∈ L, ∀ y ∈ L, x ≠ y → N.Uncovered x y
+
+instance (N : Net) (L : Finset Point) : Decidable (N.IsTransversal L) := by
+  unfold IsTransversal
+  infer_instance
+
+def recovered (N : Net) (x y : Point) : Finset Point :=
+  insert x (insert y ((N.common x y).filter
+    (fun z => 9 ≤ ((N.common x y).filter (N.Uncovered z)).card)))
+
+private theorem transversal_label_unique (N : Net) {T : Finset Point}
+    (hT : N.IsTransversal T) (i : Direction) (a : Label) :
+    ∃! z, z ∈ T ∧ N.label i z = a := by
+  have hInj : Set.InjOn (N.label i) T := by
+    intro x hx y hy he
+    by_contra hne
+    exact (hT.2 x hx y hy hne).2 i he
+  have hEq : T.image (N.label i) = univ := by
+    apply eq_of_subset_of_card_le (subset_univ _)
+    rw [card_image_of_injOn hInj, hT.1]
+    simp
+  have ha : a ∈ T.image (N.label i) := by rw [hEq]; exact mem_univ _
+  obtain ⟨z,hz,hza⟩ := mem_image.mp ha
+  exact ⟨z, ⟨hz,hza⟩, fun x hx => hInj hx.1 hz (hx.2.trans hza.symm)⟩
+
+private theorem outside_transversal_degree (N : Net) {T : Finset Point} {z : Point}
+    (hT : N.IsTransversal T) (hz : z ∉ T) :
+    (T.filter (N.Uncovered z)).card = 3 := by
+  classical
+  let S (i : Direction) := T.filter (fun w => N.label i w = N.label i z)
+  have hOne (i : Direction) : (S i).card = 1 := by
+    apply card_eq_one.mpr
+    obtain ⟨w,hw,hu⟩ := transversal_label_unique N hT i (N.label i z)
+    refine ⟨w, ?_⟩
+    ext v
+    simp only [S, mem_filter, mem_singleton]
+    exact ⟨fun h => hu v h, fun h => h.symm ▸ hw⟩
+  have hDisj : ((univ : Finset Direction) : Set Direction).PairwiseDisjoint S := by
+    intro i _ j _ hij
+    apply disjoint_left.mpr
+    intro w hi hj
+    exact hz ((N.orthogonal i j hij
+      (Prod.ext (mem_filter.mp hi).2 (mem_filter.mp hj).2)) ▸ (mem_filter.mp hi).1)
+  let C := univ.biUnion S
+  have hc : C.card = 9 := by
+    change (univ.biUnion S).card = 9
+    rw [card_biUnion hDisj, sum_congr rfl (fun i _ => hOne i)]
+    simp
+  have hs : C ⊆ T := by
+    intro w hw
+    obtain ⟨i, _, hi⟩ := mem_biUnion.mp hw
+    exact (mem_filter.mp hi).1
+  have heq : T.filter (N.Uncovered z) = T \ C := by
+    ext w
+    simp only [mem_filter, mem_sdiff, C, mem_biUnion, mem_univ, true_and, S]
+    constructor
+    · rintro ⟨hw, hu⟩
+      exact ⟨hw, fun ⟨i, _, he⟩ => hu.2 i he.symm⟩
+    · rintro ⟨hw, hn⟩
+      exact ⟨hw, fun e => hz (e.symm ▸ hw), fun i e => hn ⟨i, hw, e.symm⟩⟩
+  rw [heq, card_sdiff_of_subset hs, hT.1, hc]
+
+/-- The degree threshold recovers any transversal through the given pair. -/
+theorem recovered_eq_transversal (N : Net) {T : Finset Point} {x y : Point}
+    (hT : N.IsTransversal T) (hx : x ∈ T) (hy : y ∈ T) (hxy : x ≠ y) :
+    N.recovered x y = T := by
+  classical
+  let U := (T.erase x).erase y
+  let C := N.common x y
+  have hye : y ∈ T.erase x := mem_erase.mpr ⟨hxy.symm, hy⟩
+  have hu : U.card = 10 := by
+    change ((T.erase x).erase y).card = 10
+    rw [card_erase_of_mem hye, card_erase_of_mem hx, hT.1]
+  have hup : U ⊆ C := by
+    intro z hz
+    obtain ⟨hzy, hrest⟩ := mem_erase.mp hz
+    obtain ⟨hzx, hz'⟩ := mem_erase.mp hrest
+    exact mem_filter.mpr ⟨mem_univ _, hT.2 x hx z hz' hzx.symm, hT.2 y hy z hz' hzy.symm⟩
+  have hc : C.card = 16 := common_card N (hT.2 x hx y hy hxy)
+  have hScore (z : Point) (hz : z ∈ C) :
+      9 ≤ (C.filter (N.Uncovered z)).card ↔ z ∈ U := by
+    constructor
+    · intro high
+      by_contra hzU
+      have hzC := (mem_filter.mp hz).2
+      have hzT : z ∉ T := fun h => hzU
+        (mem_erase.mpr ⟨hzC.2.1.symm, mem_erase.mpr ⟨hzC.1.1.symm, h⟩⟩)
+      let E := T.filter (N.Uncovered z)
+      let D := C.filter (N.Uncovered z)
+      have he : E.card = 3 := outside_transversal_degree N hT hzT
+      have hex : x ∈ E := mem_filter.mpr ⟨hx, uncovered_symm N hzC.1⟩
+      have hey : y ∈ E.erase x :=
+        mem_erase.mpr ⟨hxy.symm, mem_filter.mpr ⟨hy, uncovered_symm N hzC.2⟩⟩
+      have hi : (D ∩ U).card ≤ 1 := by
+        have hs : D ∩ U ⊆ (E.erase x).erase y := by
+          intro w hw
+          obtain ⟨hwy, hrest⟩ := mem_erase.mp (mem_inter.mp hw).2
+          obtain ⟨hwx, hwt⟩ := mem_erase.mp hrest
+          exact mem_erase.mpr ⟨hwy, mem_erase.mpr ⟨hwx,
+            mem_filter.mpr ⟨hwt, (mem_filter.mp (mem_inter.mp hw).1).2⟩⟩⟩
+        have hh := card_le_card hs
+        rw [card_erase_of_mem hey, card_erase_of_mem hex, he] at hh
+        exact hh
+      have hd : (D \ U).card ≤ 5 := by
+        have hs : D \ U ⊆ (C \ U).erase z := by
+          intro w hw
+          obtain ⟨hwD, hwU⟩ := mem_sdiff.mp hw
+          obtain ⟨hwC, hwz⟩ := mem_filter.mp hwD
+          exact mem_erase.mpr ⟨hwz.1.symm, mem_sdiff.mpr ⟨hwC, hwU⟩⟩
+        have hh := card_le_card hs
+        rw [card_erase_of_mem (mem_sdiff.mpr ⟨hz,hzU⟩), card_sdiff_of_subset hup, hc, hu] at hh
+        exact hh
+      have split := card_sdiff_add_card_inter D U
+      change 9 ≤ D.card at high
+      omega
+    · intro hzU
+      have hsub : U.erase z ⊆ C.filter (N.Uncovered z) := by
+        intro w hw
+        obtain ⟨hne, hwU⟩ := mem_erase.mp hw
+        have hzt : z ∈ T := mem_of_mem_erase (mem_of_mem_erase hzU)
+        have hwt : w ∈ T := mem_of_mem_erase (mem_of_mem_erase hwU)
+        exact mem_filter.mpr ⟨hup hwU, hT.2 z hzt w hwt hne.symm⟩
+      have hh := card_le_card hsub
+      rw [card_erase_of_mem hzU, hu] at hh
+      exact hh
+  have hp : C.filter (fun z => 9 ≤ (C.filter (N.Uncovered z)).card) = U := by
+    ext z
+    exact ⟨fun h => (hScore z (mem_filter.mp h).1).mp (mem_filter.mp h).2,
+      fun h => mem_filter.mpr ⟨hup h, (hScore z (hup h)).mpr h⟩⟩
+  change insert x (insert y (C.filter _)) = T
+  rw [hp]
+  change insert x (insert y ((T.erase x).erase y)) = T
+  rw [insert_erase hye, insert_erase hx]
+
+def Completes (N : Net) (newLines : Finset (Finset Point)) : Prop :=
+  (∀ L ∈ newLines, N.IsTransversal L) ∧
+    ∀ x y, N.Uncovered x y → ∃! L, L ∈ newLines ∧ x ∈ L ∧ y ∈ L
+
+/-- The computed list of lines, using only the old nine classes. -/
+def newLines (N : Net) : Finset (Finset Point) :=
+  (univ.filter (fun p : Point × Point => N.Uncovered p.1 p.2)).image
+    (fun p => N.recovered p.1 p.2)
+
+theorem completes_iff_local (N : Net) :
+    (∃! L, N.Completes L) ↔
+      ∀ x y, N.Uncovered x y → N.IsTransversal (N.recovered x y) := by
+  constructor
+  · rintro ⟨L, hL, _⟩ x y h
+    obtain ⟨T, ⟨hT, hx, hy⟩, _⟩ := hL.2 x y h
+    rw [recovered_eq_transversal N (hL.1 T hT) hx hy h.1]
+    exact hL.1 T hT
+  · intro h
+    have hMem (x y) (hxy : N.Uncovered x y) : N.recovered x y ∈ N.newLines :=
+      mem_image.mpr ⟨(x,y), mem_filter.mpr ⟨mem_univ _, hxy⟩, rfl⟩
+    have hNew (T) (hT : T ∈ N.newLines) : N.IsTransversal T := by
+      obtain ⟨p,hp,rfl⟩ := mem_image.mp hT
+      exact h p.1 p.2 (mem_filter.mp hp).2
+    refine ⟨N.newLines, ⟨hNew, ?_⟩, ?_⟩
+    · intro x y hxy
+      exact ⟨N.recovered x y, ⟨hMem x y hxy, by simp [recovered], by simp [recovered]⟩,
+        fun S hS => (recovered_eq_transversal N (hNew S hS.1) hS.2.1 hS.2.2 hxy.1).symm⟩
+    · intro L hL
+      ext T
+      constructor
+      · intro hT
+        have hGood := hL.1 T hT
+        have hcard : 1 < T.card := by rw [hGood.1]; decide
+        obtain ⟨x,hx,y,hy,hxy⟩ := Finset.one_lt_card.mp hcard
+        have hc := hGood.2 x hx y hy hxy
+        rw [← recovered_eq_transversal N hGood hx hy hxy]
+        exact hMem x y hc
+      · intro hT
+        obtain ⟨p,hp,rfl⟩ := mem_image.mp hT
+        have hh : N.Uncovered p.1 p.2 := (mem_filter.mp hp).2
+        obtain ⟨S,⟨hS,hx,hy⟩,_⟩ := hL.2 p.1 p.2 hh
+        rw [recovered_eq_transversal N (hL.1 S hS) hx hy hh.1]
+        exact hS
+
+theorem exists_completion_iff_local (N : Net) :
+    (∃ L, N.Completes L) ↔
+      ∀ x y, N.Uncovered x y → N.IsTransversal (N.recovered x y) := by
+  constructor
+  · rintro ⟨L,hL⟩ x y h
+    obtain ⟨T,⟨hT,hx,hy⟩,_⟩ := hL.2 x y h
+    rw [recovered_eq_transversal N (hL.1 T hT) hx hy h.1]
+    exact hL.1 T hT
+  · intro h
+    obtain ⟨L,hL,_⟩ := (completes_iff_local N).mpr h
+    exact ⟨L,hL⟩
+
+
+def oldLine (N : Net) (i : Direction) (a : Label) : Finset Point :=
+  univ.filter (fun z => N.label i z = a)
+
+def oldLines (N : Net) : Finset (Finset Point) :=
+  univ.image (fun ia : Direction × Label => N.oldLine ia.1 ia.2)
+
+theorem oldLines_card (N : Net) : N.oldLines.card = 108 := by
+  have hInj : Function.Injective (fun ia : Direction × Label => N.oldLine ia.1 ia.2) := by
+    intro a b h
+    obtain ⟨i,k⟩ := a
+    obtain ⟨j,l⟩ := b
+    change N.oldLine i k = N.oldLine j l at h
+    have hsize : 1 < (N.oldLine i k).card := by
+      change 1 < (univ.filter (fun x => N.label i x = k)).card
+      rw [N.card_fiber]
+      decide
+    obtain ⟨x,hx,y,hy,hxy⟩ := Finset.one_lt_card.mp hsize
+    have hxi := (mem_filter.mp hx).2
+    have hyi := (mem_filter.mp hy).2
+    have hxj := (mem_filter.mp (h ▸ hx)).2
+    have hyj := (mem_filter.mp (h ▸ hy)).2
+    have hij : i = j := by
+      by_contra hij
+      exact hxy (N.orthogonal i j hij (Prod.ext (hxi.trans hyi.symm) (hxj.trans hyj.symm)))
+    subst j
+    exact Prod.ext rfl (hxi.symm.trans hxj)
+  rw [oldLines, card_image_of_injective _ hInj]
+  simp
+
+private theorem old_contains_pair (N : Net) {x y : Point} {T : Finset Point}
+    (hT : T ∈ N.oldLines) (hx : x ∈ T) (hy : y ∈ T) :
+    ∃ i, N.label i x = N.label i y ∧ T = N.oldLine i (N.label i x) := by
+  obtain ⟨⟨i,a⟩,_,rfl⟩ := mem_image.mp hT
+  have hxa := (mem_filter.mp hx).2
+  have hya := (mem_filter.mp hy).2
+  exact ⟨i,hxa.trans hya.symm,by rw [hxa]⟩
+
+/-- A uniform affine line family extending the nine old classes. -/
+def IsAffineCompletion (N : Net) (lines : Finset (Finset Point)) : Prop :=
+  N.oldLines ⊆ lines ∧
+  (∀ L ∈ lines, L.card = 12) ∧
+  ∀ x y, x ≠ y → ∃! L, L ∈ lines ∧ x ∈ L ∧ y ∈ L
+
+private theorem union_isAffineCompletion (N : Net) {D : Finset (Finset Point)}
+    (hD : N.Completes D) : N.IsAffineCompletion (N.oldLines ∪ D) := by
+  refine ⟨subset_union_left, ?_, ?_⟩
+  · intro L hL
+    rcases mem_union.mp hL with hL | hL
+    · obtain ⟨p,_,rfl⟩ := mem_image.mp hL
+      exact N.card_fiber p.1 p.2
+    · exact (hD.1 L hL).1
+  · intro x y hn
+    by_cases hxy : N.Uncovered x y
+    · obtain ⟨L,⟨hL,hx,hy⟩,hu⟩ := hD.2 x y hxy
+      refine ⟨L,⟨mem_union_right _ hL,hx,hy⟩,?_⟩
+      intro T hT
+      rcases mem_union.mp hT.1 with hOld | hNew
+      · obtain ⟨i,hi,_⟩ := old_contains_pair N hOld hT.2.1 hT.2.2
+        exact False.elim (hxy.2 i hi)
+      · exact hu T ⟨hNew,hT.2⟩
+    · have hExists : ∃ i, N.label i x = N.label i y := by
+        by_contra hh
+        exact hxy ⟨hn,fun i hi => hh ⟨i,hi⟩⟩
+      obtain ⟨i,hi⟩ := hExists
+      let L := N.oldLine i (N.label i x)
+      have hL : L ∈ N.oldLines := mem_image.mpr ⟨(i,N.label i x),mem_univ _,rfl⟩
+      refine ⟨L,⟨mem_union_left _ hL, by simp [L,oldLine], by simp [L,oldLine,hi]⟩,?_⟩
+      intro T hT
+      rcases mem_union.mp hT.1 with hOld | hNew
+      · obtain ⟨j,hj,hEq⟩ := old_contains_pair N hOld hT.2.1 hT.2.2
+        have hij : i = j := by
+          by_contra hne
+          exact hn (N.orthogonal i j hne (Prod.ext hi hj))
+        simpa [L, ← hij] using hEq
+      · exact False.elim (hxy (hD.1 T hNew).2 x hT.2.1 y hT.2.2 hn)
+
+private theorem difference_completes (N : Net) {L : Finset (Finset Point)}
+    (hL : N.IsAffineCompletion L) : N.Completes (L \ N.oldLines) := by
+  constructor
+  · intro T hT
+    obtain ⟨ht, hn⟩ := mem_sdiff.mp hT
+    refine ⟨hL.2.1 T ht, fun x hx y hy hxy => ⟨hxy, ?_⟩⟩
+    intro i he
+    let S := N.oldLine i (N.label i x)
+    have hs : S ∈ N.oldLines := mem_image.mpr ⟨(i,N.label i x),mem_univ _,rfl⟩
+    have hxS : x ∈ S := by simp [S,oldLine]
+    have hyS : y ∈ S := by simp [S,oldLine,he]
+    obtain ⟨U,_,hU⟩ := hL.2.2 x y hxy
+    have hEq : T = S := (hU T ⟨ht,hx,hy⟩).trans (hU S ⟨hL.1 hs,hxS,hyS⟩).symm
+    exact hn (hEq.symm ▸ hs)
+  · intro x y h
+    obtain ⟨T,⟨ht,hx,hy⟩,hUnique⟩ := hL.2.2 x y h.1
+    have hn : T ∉ N.oldLines := by
+      intro hOld
+      obtain ⟨i,he,_⟩ := old_contains_pair N hOld hx hy
+      exact h.2 i he
+    exact ⟨T,⟨mem_sdiff.mpr ⟨ht,hn⟩,hx,hy⟩,
+      fun S hS => hUnique S ⟨(mem_sdiff.mp hS.1).1,hS.2⟩⟩
+
+/-- Exactly one affine completion exists iff every uncovered pair passes the
+sixteen-point degree test. The original nine directions are preserved. -/
+theorem affine_completion_iff_local (N : Net) :
+    (∃! L, N.IsAffineCompletion L) ↔
+      ∀ x y, N.Uncovered x y → N.IsTransversal (N.recovered x y) := by
+  constructor
+  · rintro ⟨L,hL,_⟩
+    exact (exists_completion_iff_local N).mp ⟨_,difference_completes N hL⟩
+  · intro h
+    obtain ⟨D,hD,hUnique⟩ := (completes_iff_local N).mpr h
+    refine ⟨N.oldLines ∪ D, union_isAffineCompletion N hD, ?_⟩
+    intro L hL
+    have he := hUnique _ (difference_completes N hL)
+    rw [← he, union_sdiff_self, union_eq_right.mpr hL.1]
+
+theorem affine_exists_iff_local (N : Net) :
+    (∃ L, N.IsAffineCompletion L) ↔
+      ∀ x y, N.Uncovered x y → N.IsTransversal (N.recovered x y) := by
+  constructor
+  · rintro ⟨L,hL⟩
+    exact (exists_completion_iff_local N).mp ⟨_,difference_completes N hL⟩
+  · intro h
+    obtain ⟨L,hL,_⟩ := (affine_completion_iff_local N).mpr h
+    exact ⟨L,hL⟩
 
 end Net
 
