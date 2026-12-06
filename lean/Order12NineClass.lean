@@ -556,7 +556,9 @@ theorem pencil_card (h : N.IsAffineCompletion lines) (x : Point) :
     rw [card_erase_of_mem (mem_filter.mp hs).2, h.2.1 S (mem_filter.mp hs).1]
   have hg := congrArg Finset.card hUnion
   rw [card_biUnion hDisj, sum_congr rfl hSize, card_erase_of_mem (mem_univ x)] at hg
-  simp only [sum_const, nsmul_eq_mul, card_univ, Fintype.card_fin] at hg
+  have hConst : (∑ _T ∈ P, (11 : ℕ)) = P.card * 11 := by simp [nsmul_eq_mul]
+  have hPoints : (univ : Finset Point).card = 144 := by simp
+  rw [hConst, hPoints] at hg
   change P.card = 13
   omega
 
@@ -637,7 +639,9 @@ theorem affine_line_count (h : N.IsAffineCompletion lines) : lines.card = 156 :=
   have he : (∑ x : Point, ∑ T ∈ lines, if x ∈ T then (1 : ℕ) else 0) =
       ∑ T ∈ lines, ∑ x : Point, if x ∈ T then (1 : ℕ) else 0 := sum_comm
   rw [sum_congr rfl (fun x _ => hrow x), sum_congr rfl hcol] at he
-  simp only [sum_const, nsmul_eq_mul, card_univ, Fintype.card_fin] at he
+  have hRows : (∑ _x : Point, (13 : ℕ)) = 144 * 13 := by simp [nsmul_eq_mul]
+  have hCols : (∑ _T ∈ lines, (12 : ℕ)) = lines.card * 12 := by simp [nsmul_eq_mul]
+  rw [hRows, hCols] at he
   omega
 
 end Affine
@@ -649,8 +653,13 @@ variable {N : Net} {lines : Finset (Finset Point)}
 
 private def parallelSetoid (h : N.IsAffineCompletion lines) : Setoid {L // L ∈ lines} where
   r A B := A.1 = B.1 ∨ Disjoint A.1 B.1
-  iseqv := ⟨fun _ => Or.inl rfl, fun _ _ r => r.elim (fun e => Or.inl e.symm)
-    (fun d => Or.inr d.symm), fun A B C r s => by
+  iseqv := by
+    constructor
+    · intro A
+      exact Or.inl rfl
+    · intro A B hh
+      exact hh.elim (fun he => Or.inl he.symm) (fun hd => Or.inr hd.symm)
+    · intro A B C r s
       rcases r with he | hd
       · change A.1 = C.1 ∨ Disjoint A.1 C.1
         rw [he]
@@ -669,7 +678,7 @@ private def parallelSetoid (h : N.IsAffineCompletion lines) : Setoid {L // L ∈
           exact dis (disjoint_left.mpr (fun x ha hc => hn ⟨x,ha,hc⟩))
         obtain ⟨x,ha,hc⟩ := ex
         have uniq := exists_unique_parallel_through h B.2 x
-        exact uniq.unique ⟨A.2,ha,Or.inr hd⟩ ⟨C.2,hc,Or.inr hs.symm⟩⟩
+        exact uniq.unique ⟨A.2,ha,Or.inr hd⟩ ⟨C.2,hc,Or.inr hs.symm⟩
 
 private noncomputable def parallelEquivPencil (h : N.IsAffineCompletion lines) (x : Point) :
     {L // L ∈ pencil lines x} ≃ Quotient (parallelSetoid h) := by
@@ -806,7 +815,8 @@ theorem projective_completion (h : N.IsAffineCompletion lines) :
           ⟨A.1,mem_filter.mpr ⟨A.2,(hLeft A x).mp ha.1⟩⟩
         have hr : E R = d := ((hRight A d).mp ha.2).symm
         have e : R = B := E.injective (hr.trans htd.symm)
-        exact congrArg some (Subtype.ext (congrArg Subtype.val e))
+        have he : R.1 = B.1 := congrArg (fun z : {L // L ∈ pencil lines x} => z.1) e
+        exact congrArg some (Subtype.ext he)
     rintro (x | d) (y | e) hne
     · have hxy : x ≠ y := fun he => hne (congrArg Sum.inl he)
       obtain ⟨L,⟨hl,hx,hy⟩,hu⟩ := h.2.2 x y hxy
