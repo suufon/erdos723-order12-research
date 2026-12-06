@@ -448,7 +448,7 @@ private theorem union_isAffineCompletion (N : Net) {D : Finset (Finset Point)}
           by_contra hne
           exact hn (N.orthogonal i j hne (Prod.ext hi hj))
         simpa [L, ← hij] using hEq
-      · exact False.elim (hxy (hD.1 T hNew).2 x hT.2.1 y hT.2.2 hn)
+      · exact False.elim (hxy ((hD.1 T hNew).2 x hT.2.1 y hT.2.2 hn))
 
 private theorem difference_completes (N : Net) {L : Finset (Finset Point)}
     (hL : N.IsAffineCompletion L) : N.Completes (L \ N.oldLines) := by
@@ -486,7 +486,17 @@ theorem affine_completion_iff_local (N : Net) :
     refine ⟨N.oldLines ∪ D, union_isAffineCompletion N hD, ?_⟩
     intro L hL
     have he := hUnique _ (difference_completes N hL)
-    rw [← he, union_sdiff_self, union_eq_right.mpr hL.1]
+    rw [← he]
+    ext T
+    constructor
+    · intro hT
+      by_cases ho : T ∈ N.oldLines
+      · exact mem_union_left _ ho
+      · exact mem_union_right _ (mem_sdiff.mpr ⟨hT,ho⟩)
+    · intro hT
+      rcases mem_union.mp hT with ho | hn
+      · exact hL.1 ho
+      · exact (mem_sdiff.mp hn).1
 
 theorem affine_exists_iff_local (N : Net) :
     (∃ L, N.IsAffineCompletion L) ↔
@@ -497,6 +507,326 @@ theorem affine_exists_iff_local (N : Net) :
   · intro h
     obtain ⟨L,hL,_⟩ := (affine_completion_iff_local N).mpr h
     exact ⟨L,hL⟩
+
+
+/-- Executable check of the local certificates on every uncovered pair. -/
+def localCheck (N : Net) : Bool :=
+  decide (∀ x y, N.Uncovered x y → N.IsTransversal (N.recovered x y))
+
+theorem localCheck_iff (N : Net) :
+    N.localCheck = true ↔ ∃! L, N.IsAffineCompletion L := by
+  rw [affine_completion_iff_local]
+  simp [localCheck]
+
+section Affine
+
+variable {N : Net} {lines : Finset (Finset Point)}
+
+private theorem eq_of_two_points (h : N.IsAffineCompletion lines)
+    {S T : Finset Point} (hs : S ∈ lines) (ht : T ∈ lines)
+    {x y : Point} (hne : x ≠ y)
+    (hxS : x ∈ S) (hyS : y ∈ S) (hxT : x ∈ T) (hyT : y ∈ T) : S = T :=
+  (h.2.2 x y hne).unique ⟨hs,hxS,hyS⟩ ⟨ht,hxT,hyT⟩
+
+def pencil (lines : Finset (Finset Point)) (x : Point) : Finset (Finset Point) :=
+  lines.filter (fun S => x ∈ S)
+
+theorem pencil_card (h : N.IsAffineCompletion lines) (x : Point) :
+    (pencil lines x).card = 13 := by
+  classical
+  let P := pencil lines x
+  have hDisj : (P : Set (Finset Point)).PairwiseDisjoint (fun S => S.erase x) := by
+    intro S hs T ht hn
+    apply disjoint_left.mpr
+    intro y hyS hyT
+    exact hn (eq_of_two_points h (mem_filter.mp hs).1 (mem_filter.mp ht).1
+      (mem_erase.mp hyS).1.symm (mem_filter.mp hs).2 (mem_erase.mp hyS).2
+      (mem_filter.mp ht).2 (mem_erase.mp hyT).2)
+  have hUnion : P.biUnion (fun S => S.erase x) = univ.erase x := by
+    ext y
+    constructor
+    · intro hy
+      obtain ⟨S,_,hyS⟩ := mem_biUnion.mp hy
+      exact mem_erase.mpr ⟨(mem_erase.mp hyS).1,mem_univ _⟩
+    · intro hy
+      have hn := (mem_erase.mp hy).1
+      obtain ⟨S,⟨hs,hx,hyS⟩,_⟩ := h.2.2 x y hn.symm
+      exact mem_biUnion.mpr ⟨S,mem_filter.mpr ⟨hs,hx⟩,mem_erase.mpr ⟨hn,hyS⟩⟩
+  have hSize (S) (hs : S ∈ P) : (S.erase x).card = 11 := by
+    rw [card_erase_of_mem (mem_filter.mp hs).2, h.2.1 S (mem_filter.mp hs).1]
+  have hg := congrArg Finset.card hUnion
+  rw [card_biUnion hDisj, sum_congr rfl hSize, card_erase_of_mem (mem_univ x)] at hg
+  simp only [sum_const, nsmul_eq_mul, card_univ, Fintype.card_fin] at hg
+  change P.card = 13
+  omega
+
+/-- Playfair's axiom, including the case of a point on the given line. -/
+theorem exists_unique_parallel_through (h : N.IsAffineCompletion lines)
+    {A : Finset Point} (hA : A ∈ lines) (x : Point) :
+    ∃! T, T ∈ lines ∧ x ∈ T ∧ (T = A ∨ Disjoint T A) := by
+  classical
+  by_cases hx : x ∈ A
+  · refine ⟨A,⟨hA,hx,Or.inl rfl⟩,?_⟩
+    rintro T ⟨_,ht,rfl | hd⟩
+    · rfl
+    · exact False.elim (disjoint_left.mp hd ht hx)
+  let P := pencil lines x
+  let S := P.filter (fun T => (T ∩ A).Nonempty)
+  have hHit (T) (ht : T ∈ S) : ∃! y, y ∈ T ∧ y ∈ A := by
+    obtain ⟨y,hy⟩ := (mem_filter.mp ht).2
+    refine ⟨y, mem_inter.mp hy, ?_⟩
+    intro z hz
+    by_contra hn
+    have hEq := eq_of_two_points h (mem_filter.mp (mem_filter.mp ht).1).1 hA
+      hn hz.1 (mem_inter.mp hy).1 hz.2 (mem_inter.mp hy).2
+    exact hx (hEq ▸ (mem_filter.mp (mem_filter.mp ht).1).2)
+  have hS : S.card = A.card := by
+    classical
+    let f (T) (ht : T ∈ S) := (hHit T ht).exists.choose
+    have hf (T) (ht : T ∈ S) : f T ht ∈ T ∧ f T ht ∈ A :=
+      (hHit T ht).exists.choose_spec
+    apply card_bij f
+    · intro T ht
+      exact (hf T ht).2
+    · intro U hu V hv he
+      have hux := mem_filter.mp (mem_filter.mp hu).1
+      have hvx := mem_filter.mp (mem_filter.mp hv).1
+      have hn : x ≠ f U hu := fun e => hx (e.symm ▸ (hf U hu).2)
+      exact eq_of_two_points h hux.1 hvx.1 hn hux.2 (hf U hu).1 hvx.2 (he.symm ▸ (hf V hv).1)
+    · intro y hy
+      have hn : x ≠ y := fun e => hx (e.symm ▸ hy)
+      obtain ⟨T,⟨ht,hxt,hyt⟩,_⟩ := h.2.2 x y hn
+      have hTS : T ∈ S := mem_filter.mpr ⟨mem_filter.mpr ⟨ht,hxt⟩, ⟨y,mem_inter.mpr ⟨hyt,hy⟩⟩⟩
+      exact ⟨T,hTS,(hHit T hTS).unique (hf T hTS) ⟨hyt,hy⟩⟩
+  have hSub : S ⊆ P := filter_subset _ _
+  have hOne : (P \ S).card = 1 := by
+    rw [card_sdiff_of_subset hSub, hS, h.2.1 A hA]
+    change (pencil lines x).card - 12 = 1
+    rw [pencil_card h]
+  have hMem (T) : T ∈ P \ S ↔ T ∈ lines ∧ x ∈ T ∧ (T = A ∨ Disjoint T A) := by
+    constructor
+    · intro ht
+      obtain ⟨htP,htS⟩ := mem_sdiff.mp ht
+      have hf := mem_filter.mp htP
+      refine ⟨hf.1,hf.2,Or.inr (disjoint_left.mpr ?_)⟩
+      intro y hyt hya
+      exact htS (mem_filter.mpr ⟨htP, ⟨y,mem_inter.mpr ⟨hyt,hya⟩⟩⟩)
+    · rintro ⟨ht,hxt,he | hd⟩
+      · exact False.elim (hx (he ▸ hxt))
+      · apply mem_sdiff.mpr
+        refine ⟨mem_filter.mpr ⟨ht,hxt⟩, ?_⟩
+        intro htS
+        obtain ⟨y,hy⟩ := (mem_filter.mp htS).2
+        exact disjoint_left.mp hd (mem_inter.mp hy).1 (mem_inter.mp hy).2
+  obtain ⟨T,hT⟩ := card_eq_one.mp hOne
+  refine ⟨T,(hMem T).mp (by rw [hT]; exact mem_singleton_self _),?_⟩
+  intro U hU
+  have hh := (hMem U).mpr hU
+  rw [hT] at hh
+  exact mem_singleton.mp hh
+
+theorem affine_line_count (h : N.IsAffineCompletion lines) : lines.card = 156 := by
+  classical
+  have hrow (x : Point) : (∑ T ∈ lines, if x ∈ T then (1 : ℕ) else 0) = 13 := by
+    rw [← sum_filter]
+    simpa [pencil] using pencil_card h x
+  have hcol (T : Finset Point) (ht : T ∈ lines) :
+      (∑ x : Point, if x ∈ T then (1 : ℕ) else 0) = 12 := by
+    rw [← sum_filter, filter_mem_eq_inter, univ_inter]
+    simpa using h.2.1 T ht
+  have he : (∑ x : Point, ∑ T ∈ lines, if x ∈ T then (1 : ℕ) else 0) =
+      ∑ T ∈ lines, ∑ x : Point, if x ∈ T then (1 : ℕ) else 0 := sum_comm
+  rw [sum_congr rfl (fun x _ => hrow x), sum_congr rfl hcol] at he
+  simp only [sum_const, nsmul_eq_mul, card_univ, Fintype.card_fin] at he
+  omega
+
+end Affine
+
+
+section Projective
+
+variable {N : Net} {lines : Finset (Finset Point)}
+
+private def parallelSetoid (h : N.IsAffineCompletion lines) : Setoid {L // L ∈ lines} where
+  r A B := A.1 = B.1 ∨ Disjoint A.1 B.1
+  iseqv := ⟨fun _ => Or.inl rfl, fun _ _ r => r.elim (fun e => Or.inl e.symm)
+    (fun d => Or.inr d.symm), fun A B C r s => by
+      rcases r with he | hd
+      · change A.1 = C.1 ∨ Disjoint A.1 C.1
+        rw [he]
+        exact s
+      rcases s with he | hs
+      · change A.1 = C.1 ∨ Disjoint A.1 C.1
+        rw [← he]
+        exact Or.inr hd
+      change A.1 = C.1 ∨ Disjoint A.1 C.1
+      classical
+      by_cases dis : Disjoint A.1 C.1
+      · exact Or.inr dis
+      · left
+        have ex : ∃ x, x ∈ A.1 ∧ x ∈ C.1 := by
+          by_contra hn
+          exact dis (disjoint_left.mpr (fun x ha hc => hn ⟨x,ha,hc⟩))
+        obtain ⟨x,ha,hc⟩ := ex
+        have uniq := exists_unique_parallel_through h B.2 x
+        exact uniq.unique ⟨A.2,ha,Or.inr hd⟩ ⟨C.2,hc,Or.inr hs.symm⟩⟩
+
+private noncomputable def parallelEquivPencil (h : N.IsAffineCompletion lines) (x : Point) :
+    {L // L ∈ pencil lines x} ≃ Quotient (parallelSetoid h) := by
+  let f (T : {L // L ∈ pencil lines x}) : Quotient (parallelSetoid h) :=
+    Quotient.mk _ ⟨T.1,(mem_filter.mp T.2).1⟩
+  refine Equiv.ofBijective f ⟨?_,?_⟩
+  · intro A B he
+    apply Subtype.ext
+    have hh : A.1 = B.1 ∨ Disjoint A.1 B.1 := Quotient.exact he
+    exact hh.elim id (fun hd => False.elim
+      (disjoint_left.mp hd (mem_filter.mp A.2).2 (mem_filter.mp B.2).2))
+  · intro d
+    refine Quotient.inductionOn d (fun A => ?_)
+    obtain ⟨B,⟨hB,hx,hp⟩,_⟩ := exists_unique_parallel_through h A.2 x
+    exact ⟨⟨B,mem_filter.mpr ⟨hB,hx⟩⟩, Quotient.sound hp⟩
+
+/-- Adjoin the thirteen directions as points at infinity. The full family has
+157 lines of size thirteen and any two distinct lines meet exactly once.
+The old affine lines and the line at infinity are identified in the result. -/
+theorem projective_completion (h : N.IsAffineCompletion lines) :
+    ∃ (D : Type) (_ : Fintype D) (_ : DecidableEq D)
+      (F : Option {L // L ∈ lines} → Finset (Point ⊕ D)),
+      Fintype.card D = 13 ∧ Fintype.card (Point ⊕ D) = 157 ∧
+      Fintype.card (Option {L // L ∈ lines}) = 157 ∧
+      (∀ a, (F a).card = 13) ∧
+      (∀ a b, a ≠ b → ∃! p, p ∈ F a ∧ p ∈ F b) ∧
+      (∀ p q, p ≠ q → ∃! a, p ∈ F a ∧ q ∈ F a) ∧
+      (∀ p, Sum.inr p ∈ F none) ∧
+      (∀ (L : {L // L ∈ lines}) p, Sum.inl p ∈ F (some L) ↔ p ∈ L.1) := by
+  classical
+  let D := Quotient (parallelSetoid h)
+  letI : Fintype D := Fintype.ofEquiv _ (parallelEquivPencil h 0)
+  letI : DecidableEq D := Classical.decEq _
+  let left : Point ↪ Point ⊕ D := ⟨Sum.inl,Sum.inl_injective⟩
+  let right : D ↪ Point ⊕ D := ⟨Sum.inr,Sum.inr_injective⟩
+  let direction (T : {L // L ∈ lines}) : D := Quotient.mk _ T
+  let F (a : Option {L // L ∈ lines}) : Finset (Point ⊕ D) :=
+    match a with
+    | none => univ.map right
+    | some T => insert (Sum.inr (direction T)) (T.1.map left)
+  have hD : Fintype.card D = 13 := by
+    rw [← Fintype.card_congr (parallelEquivPencil h 0), Fintype.card_coe, pencil_card h]
+  have hLeftNone (p : Point) : Sum.inl p ∉ F none := by
+    intro hp
+    obtain ⟨q,_,hq⟩ := mem_map.mp hp
+    change Sum.inr q = Sum.inl p at hq
+    cases hq
+  have hRightNone (p : D) : Sum.inr p ∈ F none := mem_map.mpr ⟨p,mem_univ _,rfl⟩
+  have hRight (T : {L // L ∈ lines}) (p : D) :
+      Sum.inr p ∈ F (some T) ↔ p = direction T := by
+    change Sum.inr p ∈ insert _ (T.1.map left) ↔ _
+    rw [mem_insert, Sum.inr.injEq]
+    constructor
+    · rintro (he | hm)
+      · exact he
+      · obtain ⟨q,_,hq⟩ := mem_map.mp hm
+        change Sum.inl q = Sum.inr p at hq
+        cases hq
+    · exact Or.inl
+  have hLeft (T : {L // L ∈ lines}) (p : Point) :
+      Sum.inl p ∈ F (some T) ↔ p ∈ T.1 := by
+    constructor
+    · intro hp
+      rcases mem_insert.mp hp with he | hm
+      · cases he
+      · obtain ⟨q,hq,he⟩ := mem_map.mp hm
+        exact Sum.inl.inj he ▸ hq
+    · intro hp
+      exact mem_insert_of_mem (mem_map.mpr ⟨p,hp,rfl⟩)
+  refine ⟨D,inferInstance,inferInstance,F,hD, ?_, ?_, ?_, ?_, ?_, hRightNone,hLeft⟩
+  · rw [Fintype.card_sum, hD]
+    simp
+  · simp [affine_line_count h]
+  · intro a
+    cases a with
+    | none =>
+      change (univ.map right).card = 13
+      rw [card_map, card_univ, hD]
+    | some T =>
+      have hn : Sum.inr (direction T) ∉ T.1.map left := by
+        intro hm
+        obtain ⟨q,_,hq⟩ := mem_map.mp hm
+        change Sum.inl q = Sum.inr (direction T) at hq
+        cases hq
+      change (insert (Sum.inr (direction T)) (T.1.map left)).card = 13
+      rw [card_insert_of_notMem hn, card_map, h.2.1 _ T.2]
+  · have mixed (T : {L // L ∈ lines}) : ∃! p, p ∈ F none ∧ p ∈ F (some T) := by
+      refine ⟨Sum.inr (direction T), ⟨hRightNone _, (hRight T _).mpr rfl⟩, ?_⟩
+      rintro (p | q) hp
+      · exact False.elim (hLeftNone p hp.1)
+      · exact congrArg Sum.inr ((hRight T q).mp hp.2)
+    intro a b hn
+    cases a with
+    | none =>
+      cases b with
+      | none => exact False.elim (hn rfl)
+      | some B => exact mixed B
+    | some A =>
+      cases b with
+      | none => simpa only [and_comm] using mixed A
+      | some B =>
+        have hAB : A.1 ≠ B.1 := fun e => hn (congrArg some (Subtype.ext e))
+        by_cases he : direction A = direction B
+        · have hh : A.1 = B.1 ∨ Disjoint A.1 B.1 := Quotient.exact he
+          have hd := hh.resolve_left hAB
+          refine ⟨Sum.inr (direction A), ⟨(hRight A _).mpr rfl,(hRight B _).mpr he⟩,?_⟩
+          rintro (p | q) hp
+          · exact False.elim (disjoint_left.mp hd ((hLeft A p).mp hp.1) ((hLeft B p).mp hp.2))
+          · exact congrArg Sum.inr ((hRight A q).mp hp.1)
+        · have hd : ¬ Disjoint A.1 B.1 := fun hh => he (Quotient.sound (Or.inr hh))
+          have ex : ∃ p, p ∈ A.1 ∧ p ∈ B.1 := by
+            by_contra hNo
+            exact hd (disjoint_left.mpr fun p ha hb => hNo ⟨p,ha,hb⟩)
+          obtain ⟨p,ha,hb⟩ := ex
+          refine ⟨Sum.inl p,⟨(hLeft A p).mpr ha,(hLeft B p).mpr hb⟩,?_⟩
+          rintro (q | q) hq
+          · congr 1
+            by_contra hpq
+            exact hAB (eq_of_two_points h A.2 B.2 hpq ((hLeft A q).mp hq.1) ha ((hLeft B q).mp hq.2) hb)
+          · exact False.elim (he (((hRight A q).mp hq.1).symm.trans ((hRight B q).mp hq.2)))
+
+
+  · have mixed (x : Point) (d : D) : ∃! l, Sum.inl x ∈ F l ∧ Sum.inr d ∈ F l := by
+      let E := parallelEquivPencil h x
+      let B := E.symm d
+      let T : {L // L ∈ lines} := ⟨B.1,(mem_filter.mp B.2).1⟩
+      have htd : direction T = d := E.apply_symm_apply d
+      refine ⟨some T,⟨(hLeft T x).mpr (mem_filter.mp B.2).2,(hRight T d).mpr htd.symm⟩,?_⟩
+      intro a ha
+      cases a with
+      | none => exact False.elim (hLeftNone x ha.1)
+      | some A =>
+        let R : {L // L ∈ pencil lines x} :=
+          ⟨A.1,mem_filter.mpr ⟨A.2,(hLeft A x).mp ha.1⟩⟩
+        have hr : E R = d := ((hRight A d).mp ha.2).symm
+        have e : R = B := E.injective (hr.trans htd.symm)
+        exact congrArg some (Subtype.ext (congrArg Subtype.val e))
+    rintro (x | d) (y | e) hne
+    · have hxy : x ≠ y := fun he => hne (congrArg Sum.inl he)
+      obtain ⟨L,⟨hl,hx,hy⟩,hu⟩ := h.2.2 x y hxy
+      let T : {L // L ∈ lines} := ⟨L,hl⟩
+      refine ⟨some T,⟨(hLeft T x).mpr hx,(hLeft T y).mpr hy⟩,?_⟩
+      intro a ha
+      cases a with
+      | none => exact False.elim (hLeftNone x ha.1)
+      | some B =>
+        exact congrArg some (Subtype.ext (hu B.1 ⟨B.2,(hLeft B x).mp ha.1,(hLeft B y).mp ha.2⟩))
+    · exact mixed x e
+    · simpa only [and_comm] using mixed y d
+    · refine ⟨none,⟨hRightNone d,hRightNone e⟩,?_⟩
+      intro a ha
+      cases a with
+      | none => rfl
+      | some B =>
+        exact False.elim (hne (congrArg Sum.inr (((hRight B d).mp ha.1).trans ((hRight B e).mp ha.2).symm)))
+
+end Projective
 
 end Net
 

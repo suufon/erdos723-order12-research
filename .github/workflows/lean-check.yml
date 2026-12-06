@@ -26,7 +26,7 @@ jobs:
           lake env lean --version
           file="$RUNNER_TEMP/Order12NineClass.lean"
           cp "$GITHUB_WORKSPACE/lean/Order12NineClass.lean" "$file"
-          printf '\n#print axioms Order12.NineClass.Net.%s\n' common_card recovered_eq_transversal oldLines_card affine_completion_iff_local affine_exists_iff_local >> "$file"
+          printf '\n#print axioms Order12.NineClass.Net.%s\n' common_card recovered_eq_transversal oldLines_card affine_completion_iff_local affine_exists_iff_local localCheck_iff pencil_card exists_unique_parallel_through affine_line_count projective_completion >> "$file"
           lake env lean "$file" | tee "$file.log"
-          grep -F 'Order12.NineClass.Net.common_card' "$file.log"
+          grep -F 'Order12.NineClass.Net.projective_completion' "$file.log"
           if grep -Eq 'sorryAx|uses .sorry.' "$file.log"; then exit 1; fi
