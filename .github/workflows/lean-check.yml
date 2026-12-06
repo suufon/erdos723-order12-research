@@ -1,41 +1,32 @@
-name: Check Lean research lemmas
+name: Check nine-class completion
 on:
   push:
     branches: [research/lean-kernel-check]
 permissions:
   contents: read
-concurrency:
-  group: lean-bipartite-peak-${{ github.sha }}
-  cancel-in-progress: true
 jobs:
   lean:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned Lean environment
+      - name: Install Lean and Mathlib
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
+          curl --fail --silent --show-error --location --retry 3 https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           git clone --depth 1 --branch v4.33.1 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
-      - name: Check the peak-degree counting and arithmetic
+      - name: Check the nine-class theorem
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/mathlib"
           lake exe cache get
           lake env lean --version
-          check() {
-            local source="$1"
-            shift
-            local copy="$RUNNER_TEMP/${source##*/}"
-            cp "$GITHUB_WORKSPACE/lean/$source" "$copy"
-            printf '\n#print axioms Order12.Deficit20.%s\n' "$@" >> "$copy"
-            lake env lean "$copy" | tee "$copy.log" || return 1
-            if grep -Eq 'sorryAx|uses .sorry.' "$copy.log"; then
-              exit 1
-            fi
-          }
-          check Deficit20Bipartite.lean bipartiteSizeAfterPeakBound bipartitePeakEdgeBound existsBipartitePeakRow
+          file="$RUNNER_TEMP/Order12NineClass.lean"
+          cp "$GITHUB_WORKSPACE/lean/Order12NineClass.lean" "$file"
+          printf '\n#print axioms Order12.NineClass.Net.%s\n' common_card >> "$file"
+          lake env lean "$file" | tee "$file.log"
+          grep -F 'Order12.NineClass.Net.common_card' "$file.log"
+          if grep -Eq 'sorryAx|uses .sorry.' "$file.log"; then exit 1; fi
